@@ -5,19 +5,26 @@
 
 ---
 
-## 📌 Phase 1 Overview
+## 📌 Project Overview & Roadmap
 
-This repository currently implements **Phase 1: Input Interface & Validation Dashboard**.
+AutoAnnotate AI is an educational technology tool engineered to convert teacher whiteboard recordings and educational question images into synchronized, interactive video lessons.
 
-Phase 1 establishes a modular, beginner-friendly Streamlit web application that accepts question images and audio recordings, validates inputs, and presents rich previews with audio playback and metadata inspection.
+- **Phase 1: Input Interface & Validation Dashboard** (Completed)
+- **Phase 2: Local Audio Processing & Speech-to-Text with Faster-Whisper** (Completed)
+- **Phase 3: Synchronized Annotation Generation & Video Synthesis** (Upcoming)
 
-### Key Phase 1 Features
+---
 
-- **Modern Dashboard UI:** Clean, responsive, and intuitive interface with a custom educational theme.
-- **Image Uploader:** Accepts static educational content in `PNG`, `JPG`, and `JPEG` formats with instant preview and resolution/format metadata.
-- **Audio Uploader:** Accepts spoken teacher explanations in `MP3`, `WAV`, and `M4A` formats with native in-browser audio playback controls, filename, MIME type, and file size inspection.
-- **Input Validation:** Real-time validation badges clearly informing the user if either or both files are missing.
-- **Upcoming Pipeline Indicator:** Clearly marked, disabled "Generate Annotated Video" button setting the foundation for Phase 2 (AI synchronization) and Phase 3 (video rendering).
+## 🎯 Phase 2 Implementation Highlights
+
+Phase 2 adds local, zero-budget, high-performance speech-to-text transcription to the existing dashboard:
+
+1. **Faster-Whisper Engine:** Runs speech recognition completely offline on your local machine using the `tiny` model (~75MB).
+2. **CPU `int8` Quantization:** Maximizes speed and minimizes RAM consumption on Apple Silicon Mac without requiring paid APIs or GPU hardware.
+3. **Safe Audio Ingestion:** Automatically validates incoming files, rejects corrupted or 0-byte files, sanitizes names to prevent path traversal, and safely saves recordings to `uploads/`.
+4. **Structured Timestamping:** Breaks speech down into segments with high-precision start and end timestamps (`[start -> end]`) for downstream annotation synchronization.
+5. **JSON Export & Dashboard Display:** Presents detected language, audio duration, inference speed, verbatim transcript, timestamped timeline, and a one-click button to download the structured JSON from `outputs/`.
+6. **Graceful Error Handling:** PyAV compatibility layer and robust error traps ensure graceful UI feedback if audio is unreadable or malformed.
 
 ---
 
@@ -28,58 +35,78 @@ AutoAnnotate-AI/
 ├── .env.example              # Environment variables template for future phases
 ├── .gitignore                # Git exclusions (virtualenvs, cache, uploads, outputs)
 ├── README.md                 # Complete project documentation and run instructions
-├── requirements.txt          # Python dependencies (Streamlit, Pillow, python-dotenv)
+├── requirements.txt          # Python dependencies (Streamlit, Pillow, Faster-Whisper)
 ├── app.py                    # Main Streamlit dashboard application entrypoint
+├── test_audio.wav            # Sample educational explanation audio for instant testing
 ├── assets/
 │   └── style.css             # Modern custom CSS styling
 ├── modules/
 │   ├── __init__.py           # Package marker
 │   ├── constants.py          # App branding, paths, and allowed file formats
-│   ├── file_handler.py       # Validation logic and image/audio metadata extractors
+│   ├── file_handler.py       # Input validation logic and image/audio metadata extractors
+│   ├── audio_processor.py    # Safe audio validation and uploads storage
+│   ├── transcription.py      # Faster-Whisper STT model loader and JSON serializer
 │   └── ui_components.py      # Reusable Streamlit UI components and layout helpers
 ├── uploads/
-│   └── .gitkeep              # Directory for incoming uploads (ignored by git)
+│   └── .gitkeep              # Safe storage for uploaded recordings
 └── outputs/
-    └── .gitkeep              # Directory for generated videos (ignored by git)
+    └── .gitkeep              # Storage for generated transcript JSON and future videos
 ```
 
-### Module Descriptions
+### Module Breakdown
 
-| File / Folder | Purpose |
-| :--- | :--- |
-| `app.py` | Main application script. Sets up page configuration, arranges upload columns, displays previews, and triggers validation. |
-| `modules/constants.py` | Holds project constants, allowed file types (`PNG`, `JPG`, `JPEG`, `MP3`, `WAV`, `M4A`), MIME types, and default directories. |
-| `modules/file_handler.py` | Validates file presence, extracts image dimensions and formats via `Pillow`, and parses audio metadata. |
-| `modules/ui_components.py` | Renders the hero header, sidebar pipeline progress, preview cards, audio player, validation banners, and upcoming phase card. |
-| `assets/style.css` | Custom styles for badges, dark-mode friendly hero banner, metadata pills, and responsive layout. |
-| `uploads/` | Working directory where uploaded questions and audio are stored during processing. |
-| `outputs/` | Working directory where exported videos will be saved in Phase 3. |
+| Module | Phase | Responsibility |
+| :--- | :--- | :--- |
+| `app.py` | 1 & 2 | Main application orchestrator. Coordinates uploaders, previews, transcription execution, and session state. |
+| `modules/constants.py` | 1 & 2 | Application constants, Whisper parameters (`tiny`, `int8`, `cpu`), and paths. |
+| `modules/file_handler.py` | 1 | Image/audio upload inspection, Pillow dimension extraction, and format checks. |
+| `modules/audio_processor.py` | 2 | Sanitization, empty file detection, format validation, and safe chunk-based file writing to `uploads/`. |
+| `modules/transcription.py` | 2 | Faster-Whisper loading, PyAV compatibility layer, transcription inference, and JSON serialization to `outputs/`. |
+| `modules/ui_components.py` | 1 & 2 | Hero banner, sidebar progress tracker, image/audio preview cards, transcription results card, and timeline view. |
+| `assets/style.css` | 1 & 2 | Custom CSS styling for cards, timestamp badges, metrics, and responsive columns. |
+
+---
+
+## 📊 Structured Transcript Output Schema
+
+Transcripts are automatically generated and saved to `outputs/<audio_name>_transcript.json` with the following schema:
+
+```json
+{
+  "audio_file": "test_audio.wav",
+  "language": "en",
+  "language_probability": 0.9922,
+  "duration_seconds": 4.64,
+  "processing_time_seconds": 0.85,
+  "model": "tiny",
+  "compute_type": "int8",
+  "full_text": "Hello, today we are going to solve a mathematics question step by step.",
+  "segment_count": 1,
+  "segments": [
+    {
+      "id": 0,
+      "start": 0.0,
+      "end": 4.64,
+      "text": "Hello, today we are going to solve a mathematics question step by step."
+    }
+  ]
+}
+```
 
 ---
 
 ## 🚀 How to Run Locally (macOS / Linux / Windows)
 
-### Prerequisites
-
-- **Python 3.9+** (Tested on Python 3.10 – 3.14 on macOS)
-- Standard terminal / command prompt
-
-### Step 1: Clone or Navigate to the Project
+### Step 1: Navigate to the Project
 
 ```bash
 cd /Users/hemantmahawar/Desktop/AutoAnnotate-AI
 ```
 
-### Step 2: Create and Activate a Virtual Environment
+### Step 2: Activate the Virtual Environment
 
 ```bash
-# Create a virtual environment
-python3 -m venv .venv
-
-# Activate the virtual environment on macOS/Linux:
 source .venv/bin/activate
-
-# (On Windows PowerShell, use: .venv\Scripts\Activate.ps1)
 ```
 
 ### Step 3: Install Required Dependencies
@@ -94,39 +121,26 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Streamlit will start a local development server and automatically open the application in your default browser at:
-```
-http://localhost:8501
-```
+Open your browser at **[http://localhost:8501](http://localhost:8501)**.
 
 ---
 
-## 🧪 Testing Phase 1 Functionality
+## 🧪 Testing Phase 2 Functionality
 
-To verify Phase 1:
-1. **Empty State:** Open the app; notice the status banner shows an informative message stating both files are required, and the sidebar shows `Pending` for both inputs.
-2. **Upload Question Image:** Drag and drop or browse for a `.png`, `.jpg`, or `.jpeg` file. The image preview and metadata (format, dimensions, size) render immediately, and the status updates to request audio.
-3. **Upload Teacher Audio:** Upload an `.mp3`, `.wav`, or `.m4a` file. The audio player appears with play/pause/scrub controls, format, filename, and file size.
-4. **Validation Success:** With both files uploaded, the status banner switches to a green success badge indicating readiness for Phase 2.
-5. **Phase 2 Preview:** Notice the disabled "Generate Annotated Video (Phase 2 & 3)" button with explanatory tooltip and roadmap description.
-
----
-
-## 🔮 Upcoming Phases (Roadmap)
-
-- **Phase 2 (AI Speech & Annotation Sync):**
-  - Audio transcription with Whisper.
-  - LLM-powered pedagogical step extraction (formulas, keywords, arrows).
-  - Timestamp synchronization between spoken words and visual coordinates.
-- **Phase 3 (Whiteboard Animation & Video Export):**
-  - Dynamic teacher handwriting stroke generation.
-  - Video composition and rendering with OpenCV / MoviePy.
-  - MP4 video download and preview.
+1. **Upload Audio File:** Upload an `.mp3`, `.wav`, or `.m4a` file, or check the box to use the included `test_audio.wav`.
+2. **Click Transcribe:** Click the **"🚀 Transcribe Speech with Faster-Whisper"** button.
+3. **Inspect Output:**
+   - Review metrics: Detected Language, Confidence, Audio Duration, and Inference Time.
+   - Read the verbatim text in the **Full Transcript** box.
+   - Inspect timestamped segments under **Detailed Timestamped Segments**.
+   - Click **"📥 Download Transcript JSON"** to inspect or export the structured JSON.
+   - Verify that the JSON file is saved inside `outputs/`.
 
 ---
 
-## 🛡️ Best Practices & Architecture Highlights
+## 🔮 Upcoming Phase 3 Roadmap
 
-- **Zero Paid Dependencies:** No paid API keys or external services are needed for Phase 1.
-- **Secure File Handling:** Files are inspected in memory with safe metadata extraction and input sanitization.
-- **Clean Separation of Concerns:** Business logic (`file_handler.py`), presentation logic (`ui_components.py`), and constants (`constants.py`) are strictly decoupled.
+- Dynamic visual element detection from the question image (text bounding boxes, equations, diagrams).
+- Keyword-to-coordinate mapping linking teacher timestamps to visual regions.
+- Whiteboard stroke drawing synthesis.
+- Audio-video synchronization and final MP4 export.

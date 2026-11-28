@@ -9,6 +9,10 @@ UPLOADS_DIR = BASE_DIR / "uploads"
 OUTPUTS_DIR = BASE_DIR / "outputs"
 ASSETS_DIR = BASE_DIR / "assets"
 
+# Ensure runtime directories exist
+UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+OUTPUTS_DIR.mkdir(parents=True, exist_ok=True)
+
 # App Branding
 APP_TITLE = "AutoAnnotate AI"
 APP_SUBTITLE = "Smart Educational Video Generator — Syncing Spoken Explanations with Visual Annotations"
@@ -28,3 +32,8 @@ AUDIO_MIME_TYPES = {
 # Max recommended upload sizes (in MB) for user guidance
 MAX_IMAGE_SIZE_MB = 10
 MAX_AUDIO_SIZE_MB = 50
+
+# Whisper Speech-to-Text Configuration (Phase 2)
+WHISPER_DEFAULT_MODEL = "tiny"
+WHISPER_DEFAULT_DEVICE = "cpu"
+WHISPER_DEFAULT_COMPUTE_TYPE = "int8"
