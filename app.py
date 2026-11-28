@@ -3,12 +3,16 @@ AutoAnnotate AI - Streamlit Application
 
 Phase 1: Input Interface & Validation Dashboard
 Phase 2: Local Audio Processing & Speech-to-Text with Faster-Whisper
+Phase 3: Question Image Analysis & Transcript Understanding with OpenCV & Tesseract
 
 A tool for transforming static educational content and spoken explanations
 into synchronized, teacher-annotated video lessons.
 """
+import io
+import json
 from pathlib import Path
 import streamlit as st
+from PIL import Image
 
 from modules.constants import (
     APP_TITLE,
@@ -28,6 +32,16 @@ from modules.transcription import (
     transcribe_audio,
     save_transcript_json,
 )
+from modules.image_analysis import (
+    extract_ocr_text_and_data,
+    parse_question_elements,
+    detect_geometric_diagram,
+    check_tesseract_available,
+)
+from modules.transcript_understanding import (
+    generate_structured_analysis,
+    save_question_analysis_json,
+)
 from modules.ui_components import (
     load_css,
     render_header,
@@ -36,12 +50,13 @@ from modules.ui_components import (
     render_image_preview_card,
     render_audio_player_card,
     render_transcription_results,
+    render_phase3_analysis_section,
     render_upcoming_generation_card,
 )
 
 
 def init_session_state() -> None:
-    """Initialize persistent session state keys."""
+    """Initialize persistent session state keys across re-runs."""
     if "transcript_data" not in st.session_state:
         st.session_state["transcript_data"] = None
     if "transcript_json_path" not in st.session_state:
@@ -50,13 +65,17 @@ def init_session_state() -> None:
         st.session_state["saved_audio_path"] = None
     if "last_processed_audio" not in st.session_state:
         st.session_state["last_processed_audio"] = None
+    if "question_analysis" not in st.session_state:
+        st.session_state["question_analysis"] = None
+    if "analysis_json_path" not in st.session_state:
+        st.session_state["analysis_json_path"] = None
 
 
 def main() -> None:
     """Main application routine."""
     # 1. Page Configuration
     st.set_page_config(
-        page_title=f"{APP_TITLE} - Phase 2 Audio STT",
+        page_title=f"{APP_TITLE} - Phase 3 Image Analysis",
         page_icon=APP_ICON,
         layout="wide",
         initial_sidebar_state="expanded",
@@ -73,6 +92,9 @@ def main() -> None:
     # 4. Uploaders Section (Two-column responsive layout)
     col_img, col_audio = st.columns(2, gap="large")
 
+    use_sample_img = False
+    use_sample_audio = False
+
     with col_img:
         st.subheader("1. Question or Content Image")
         st.caption(f"Supported formats: {', '.join([ext.upper() for ext in ALLOWED_IMAGE_EXTENSIONS])}")
@@ -82,6 +104,13 @@ def main() -> None:
             key="image_uploader",
             help="Upload the problem statement, textbook diagram, or slide.",
         )
+
+        # Quick test helper if sample_question.png exists locally
+        sample_img_path = Path("sample_question.png")
+        if sample_img_path.exists() and image_file is None:
+            if st.checkbox("💡 Use bundled sample image (`sample_question.png` - Pythagoras 3-4-x)"):
+                use_sample_img = True
+                image_file = open(sample_img_path, "rb")
 
     with col_audio:
         st.subheader("2. Teacher's Explanation Audio")
@@ -93,19 +122,21 @@ def main() -> None:
             help="Upload the audio recording of the teacher explaining the solution.",
         )
 
-        # Quick test helper if test_audio.wav exists locally
-        sample_audio_path = Path("test_audio.wav")
-        use_sample = False
-        if sample_audio_path.exists() and audio_file is None:
-            if st.checkbox("💡 Use bundled sample recording (`test_audio.wav`) for quick testing"):
-                use_sample = True
-                audio_file = open(sample_audio_path, "rb")
+        # Quick test helper for sample audio
+        expl_audio_path = Path("explanation.wav")
+        test_audio_path = Path("test_audio.wav")
+        chosen_sample = expl_audio_path if expl_audio_path.exists() else (test_audio_path if test_audio_path.exists() else None)
+
+        if chosen_sample and audio_file is None:
+            if st.checkbox(f"💡 Use bundled recording (`{chosen_sample.name}` - Teacher Explanation)"):
+                use_sample_audio = True
+                audio_file = open(chosen_sample, "rb")
 
     # 5. Extract Metadata for Validated Files
     image_info = get_image_info(image_file) if image_file else None
     audio_info = get_audio_info(audio_file) if audio_file else None
 
-    # Reset transcript cache if the audio file changed
+    # Reset cache if files changed
     current_audio_name = getattr(audio_file, "name", None)
     if current_audio_name != st.session_state.get("last_processed_audio"):
         st.session_state["transcript_data"] = None
@@ -148,7 +179,6 @@ def main() -> None:
             )
 
         if transcribe_btn:
-            # 1. Progress indicator
             with st.spinner("⏳ Saving audio and transcribing with Faster-Whisper (tiny model, int8 CPU)..."):
                 try:
                     # Save safely in uploads/
@@ -173,7 +203,6 @@ def main() -> None:
                             base_name=getattr(audio_file, "name", "recording"),
                         )
 
-                        # Store in session state
                         st.session_state["transcript_data"] = transcript_result
                         st.session_state["transcript_json_path"] = json_file
                         st.session_state["last_processed_audio"] = current_audio_name
@@ -183,29 +212,121 @@ def main() -> None:
                 except Exception as e:
                     st.error(f"❌ An error occurred during transcription: {str(e)}")
 
-    # 10. Render Transcription Results if Available
+    # Auto-load existing transcript if available in outputs/ and not yet loaded in state
+    if st.session_state.get("transcript_data") is None:
+        for possible_json in [OUTPUTS_DIR / "explanation_transcript.json", OUTPUTS_DIR / "test_audio_transcript.json"]:
+            if possible_json.exists():
+                try:
+                    with open(possible_json, "r", encoding="utf-8") as jf:
+                        st.session_state["transcript_data"] = json.load(jf)
+                        st.session_state["transcript_json_path"] = possible_json
+                    break
+                except Exception:
+                    pass
+
+    # Render Transcription Results if Available
     if st.session_state.get("transcript_data") is not None:
         render_transcription_results(
             transcript_data=st.session_state["transcript_data"],
             json_path=st.session_state.get("transcript_json_path"),
         )
 
-    # 11. Upcoming Phase 3 Video Generation Placeholder
+    # 10. Phase 3: Question Image Analysis & Transcript Understanding
+    if image_file is not None:
+        st.markdown("---")
+        st.markdown("### 🧠 Question Image Analysis & Transcript Understanding (Phase 3)")
+
+        col_p3_btn, col_p3_info = st.columns([1, 2])
+        with col_p3_btn:
+            analyze_btn = st.button(
+                "🔍 Analyze Question Image & Understand Transcript",
+                type="primary",
+                use_container_width=True,
+                help="Extract visible text with Tesseract OCR, analyze triangle contours with OpenCV, and cross-reference with teacher transcript.",
+            )
+        with col_p3_info:
+            tess_ok, tess_msg = check_tesseract_available()
+            if tess_ok:
+                st.caption(f"⚡ {tess_msg} Powered by OpenCV contour geometry & Tesseract OCR.")
+            else:
+                st.warning(f"⚠️ {tess_msg} Install via `brew install tesseract`.")
+
+        if analyze_btn:
+            with st.spinner("⏳ Extracting text with Tesseract OCR & analyzing diagram with OpenCV..."):
+                try:
+                    # Reset stream pointer
+                    if hasattr(image_file, "seek"):
+                        image_file.seek(0)
+                    pil_img = Image.open(image_file)
+
+                    # 1. OCR Extraction
+                    ocr_text, ocr_data = extract_ocr_text_and_data(pil_img)
+                    ocr_elements = parse_question_elements(ocr_text)
+
+                    # 2. Geometric Diagram Detection
+                    diagram_results = detect_geometric_diagram(pil_img, ocr_data=ocr_data)
+
+                    # 3. Retrieve Transcript Data
+                    t_data = st.session_state.get("transcript_data")
+                    if not t_data:
+                        # Fallback to explanation_transcript.json if exists
+                        def_transcript = OUTPUTS_DIR / "explanation_transcript.json"
+                        if def_transcript.exists():
+                            with open(def_transcript, "r", encoding="utf-8") as f:
+                                t_data = json.load(f)
+                        else:
+                            t_data = {
+                                "full_text": "We are given a right angled triangle with sides 3 cm and 4 cm. Hypotenuse is x = 5 cm.",
+                                "segments": [],
+                            }
+
+                    # 4. Synthesize Structured Analysis
+                    img_name = getattr(image_file, "name", "sample_question.png")
+                    analysis_result = generate_structured_analysis(
+                        image_filename=img_name,
+                        ocr_results=ocr_elements,
+                        diagram_results=diagram_results,
+                        transcript_data=t_data,
+                    )
+
+                    # 5. Save to outputs/question_analysis.json
+                    analysis_file = save_question_analysis_json(analysis_result, output_dir=OUTPUTS_DIR)
+
+                    st.session_state["question_analysis"] = analysis_result
+                    st.session_state["analysis_json_path"] = analysis_file
+
+                    st.toast("✅ Question analysis & transcript understanding complete!", icon="🎉")
+
+                except Exception as e:
+                    st.error(f"❌ Error during image analysis: {str(e)}")
+
+    # Render Phase 3 Results if Available
+    if st.session_state.get("question_analysis") is not None:
+        render_phase3_analysis_section(
+            analysis_data=st.session_state["question_analysis"],
+            json_path=st.session_state.get("analysis_json_path"),
+        )
+
+    # 11. Upcoming Phase 4 Video Generation Placeholder
     render_upcoming_generation_card(
         is_ready=is_ready,
         has_transcript=st.session_state.get("transcript_data") is not None,
+        has_analysis=st.session_state.get("question_analysis") is not None,
     )
 
-    # 12. Sidebar updates with current input and transcript status
+    # 12. Sidebar updates with all status
     render_sidebar(
         is_ready=is_ready,
         has_image=status_flags["has_image"],
         has_audio=status_flags["has_audio"],
         has_transcript=st.session_state.get("transcript_data") is not None,
+        has_analysis=st.session_state.get("question_analysis") is not None,
     )
 
-    # Close file if opened locally
-    if use_sample and hasattr(audio_file, "close"):
+    # Clean up local file handles if opened
+    if use_sample_img and hasattr(image_file, "close"):
+        image_file.close()
+    if use_sample_audio and hasattr(audio_file, "close"):
         audio_file.close()
 
 

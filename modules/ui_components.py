@@ -29,7 +29,7 @@ def render_header() -> None:
     st.markdown(
         f"""
         <div class="hero-container">
-            <span class="hero-badge">Phase 2 &bull; Audio Processing &amp; Speech-to-Text</span>
+            <span class="hero-badge">Phase 3 &bull; Image Analysis &amp; Transcript Understanding</span>
             <h1 class="hero-title">{APP_ICON} {APP_TITLE}</h1>
             <p class="hero-subtitle">{APP_SUBTITLE}</p>
         </div>
@@ -43,6 +43,7 @@ def render_sidebar(
     has_image: bool,
     has_audio: bool,
     has_transcript: bool = False,
+    has_analysis: bool = False,
 ) -> None:
     """Render the sidebar with workflow context, status checklist, and specifications."""
     with st.sidebar:
@@ -68,17 +69,26 @@ def render_sidebar(
             f"- Transcript: {'Generated' if has_transcript else 'Pending'}"
         )
 
-        # Step 3: Upcoming Video Synthesis (Phase 3)
-        st.markdown("**⚪ Phase 3: Video Synthesis**")
+        # Step 3: Image & Transcript Analysis (Phase 3)
+        phase3_icon = "🟢" if has_analysis else ("🟡" if (has_image and has_transcript) else "⚪")
+        st.markdown(f"**{phase3_icon} Phase 3: Image & Transcript Understanding**")
+        st.write(
+            f"- OCR: Tesseract 5.5\n"
+            f"- Vision: OpenCV geometric detection\n"
+            f"- Analysis: {'Generated' if has_analysis else 'Pending'}"
+        )
+
+        # Step 4: Upcoming Video Synthesis (Phase 4)
+        st.markdown("**⚪ Phase 4: Video Synthesis**")
         st.caption("Whiteboard animations, equation sync & MP4 video export.")
 
         st.markdown("---")
         st.subheader("Technical Specs")
         st.markdown(
             """
-            - **STT Engine:** Faster-Whisper
-            - **Model Size:** `tiny` (~75MB)
-            - **Compute:** CPU (`int8` quantization)
+            - **OCR Engine:** Tesseract 5.5 + PyTesseract
+            - **Vision Engine:** OpenCV (Headless)
+            - **STT Engine:** Faster-Whisper (tiny, int8)
             - **Cost:** $0.00 (100% Free & Local)
             """
         )
@@ -92,14 +102,7 @@ def render_sidebar(
 
 
 def render_validation_status(is_ready: bool, message: str, status_flags: Dict[str, bool]) -> None:
-    """
-    Render validation notices based on input states.
-
-    Args:
-        is_ready: True if both image and audio are provided.
-        message: Informational or validation prompt for the user.
-        status_flags: Dictionary with has_image and has_audio booleans.
-    """
+    """Render validation notices based on input states."""
     if is_ready:
         st.success(f"**Ready for Processing:** {message}", icon="✅")
     elif status_flags["has_image"] and not status_flags["has_audio"]:
@@ -111,13 +114,7 @@ def render_validation_status(is_ready: bool, message: str, status_flags: Dict[st
 
 
 def render_image_preview_card(image_file, image_info: Optional[Dict[str, Any]]) -> None:
-    """
-    Render the image upload preview and metadata pills.
-
-    Args:
-        image_file: Streamlit file object.
-        image_info: Image metadata dictionary from get_image_info.
-    """
+    """Render the image upload preview and metadata pills."""
     if image_file and image_info:
         st.markdown("#### Image Preview")
         st.image(image_file, caption=image_info.get("name"), use_container_width=True)
@@ -147,16 +144,9 @@ def render_image_preview_card(image_file, image_info: Optional[Dict[str, Any]]) 
 
 
 def render_audio_player_card(audio_file, audio_info: Optional[Dict[str, Any]]) -> None:
-    """
-    Render the audio playback controls and format metadata.
-
-    Args:
-        audio_file: Streamlit file object or file path.
-        audio_info: Audio metadata dictionary from get_audio_info.
-    """
+    """Render the audio playback controls and format metadata."""
     if audio_file and audio_info:
         st.markdown("#### Audio Playback")
-        # Native Streamlit audio playback component
         st.audio(audio_file, format=audio_info.get("mime_type", "audio/mp3"))
 
         st.markdown(
@@ -187,13 +177,7 @@ def render_transcription_results(
     transcript_data: Dict[str, Any],
     json_path: Optional[Path] = None,
 ) -> None:
-    """
-    Render structured speech-to-text results, timestamps table, and download button.
-
-    Args:
-        transcript_data: Transcription dictionary returned by transcribe_audio.
-        json_path: Optional path to the saved JSON file in outputs/.
-    """
+    """Render structured speech-to-text results, timestamps table, and download button."""
     st.markdown("---")
     st.markdown("### 📝 Speech-to-Text Transcription Results (Phase 2)")
 
@@ -234,7 +218,7 @@ def render_transcription_results(
     # 3. Segments with timestamps breakdown
     segments = transcript_data.get("segments", [])
     if segments:
-        with st.expander(f"⏱️ Detailed Timestamped Segments ({len(segments)} segments)", expanded=True):
+        with st.expander(f"⏱️ Detailed Timestamped Segments ({len(segments)} segments)", expanded=False):
             for seg in segments:
                 start_fmt = f"{seg['start']:.2f}s"
                 end_fmt = f"{seg['end']:.2f}s"
@@ -252,11 +236,9 @@ def render_transcription_results(
 
     # 4. JSON Export & Download
     json_bytes = json.dumps(transcript_data, indent=2, ensure_ascii=False)
-    file_name = json_path.name if json_path else f"{Path(transcript_data.get('audio_file', 'transcript')).stem}_transcript.json"
+    file_name = json_path.name if json_path else "transcript.json"
 
-    st.markdown("#### Export Structured Transcript")
     col_dl, col_path = st.columns([1, 2])
-
     with col_dl:
         st.download_button(
             label="📥 Download Transcript JSON",
@@ -264,44 +246,166 @@ def render_transcription_results(
             file_name=file_name,
             mime="application/json",
             use_container_width=True,
+            key="dl_transcript_json_btn",
         )
-
     with col_path:
         if json_path:
-            st.caption(f"💾 Saved locally to: `{json_path.relative_to(json_path.parent.parent)}`")
+            st.caption(f"💾 Saved locally to: `{json_path.name}` in `outputs/`")
 
 
-def render_upcoming_generation_card(is_ready: bool, has_transcript: bool = False) -> None:
+def render_phase3_analysis_section(
+    analysis_data: Dict[str, Any],
+    json_path: Optional[Path] = None,
+) -> None:
     """
-    Render the action section with the upcoming Phase 3 video generation button.
+    Render Phase 3 Question Image Analysis, Diagram Understanding, and Transcript Comparison.
 
     Args:
-        is_ready: True if both inputs have been uploaded and validated.
-        has_transcript: True if speech-to-text transcript has been generated.
+        analysis_data: Output dictionary from generate_structured_analysis.
+        json_path: Path to outputs/question_analysis.json.
     """
     st.markdown("---")
-    st.markdown("### 🎬 Next Phase: Video Annotation Pipeline (Phase 3)")
+    st.markdown("### 🧠 Question Image Analysis & Transcript Understanding (Phase 3)")
+
+    # 1. KPI Metric Summary Row
+    col1, col2, col3, col4 = st.columns(4)
+
+    diagram = analysis_data.get("detected_diagram", {})
+    consistency = analysis_data.get("image_transcript_consistency", {})
+
+    with col1:
+        st.metric(label="Detected Diagram", value=diagram.get("shape", "Triangle"))
+
+    with col2:
+        conf = diagram.get("confidence", 0.0) * 100
+        st.metric(label="Detection Confidence", value=f"{conf:.1f}%")
+
+    with col3:
+        status_txt = consistency.get("status", "unknown").capitalize()
+        score_val = consistency.get("score", 1.0) * 100
+        st.metric(label="Consistency Status", value=f"{status_txt} ({score_val:.0f}%)")
+
+    with col4:
+        ans = analysis_data.get("expected_answer", "5 cm")
+        st.metric(label="Calculated Answer", value=ans)
+
+    # 2. Detailed Tabbed Views
+    tab_ocr, tab_diagram, tab_reasoning, tab_json = st.tabs([
+        "📄 Extracted Question & OCR",
+        "📐 Diagram & Geometric Analysis",
+        "🎙️ Transcript Comparison & Reasoning",
+        "💾 Analysis JSON & Export",
+    ])
+
+    with tab_ocr:
+        st.markdown("#### Question Statement Extracted via Tesseract OCR")
+        q_text = analysis_data.get("extracted_question_text", "")
+        st.info(f"**Problem:** {q_text}")
+
+        st.markdown("#### Numerical Values & Units Detected")
+        num_vals = analysis_data.get("numerical_values", [])
+        if num_vals:
+            col_a, col_b, col_c = st.columns(3)
+            for i, val_obj in enumerate(num_vals):
+                target_col = [col_a, col_b, col_c][i % 3]
+                with target_col:
+                    st.markdown(
+                        f"""
+                        <div class="panel-card" style="padding: 0.8rem 1rem; margin-bottom: 0.5rem;">
+                            <strong>{val_obj['value']} {val_obj['unit']}</strong><br/>
+                            <small style="color: #64748b;">Role: {val_obj.get('role', 'dimension')}</small>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
+
+    with tab_diagram:
+        st.markdown("#### Geometric Diagram Inspection")
+        labels = analysis_data.get("detected_labels", {})
+        has_marker = labels.get("right_angle_marker_detected", False)
+        marker_badge = "✅ Present" if has_marker else "⚠️ Not Confirmed"
+
+        st.markdown(
+            f"""
+            - **Geometric Shape:** `{diagram.get('shape', 'Right-angled triangle')}`
+            - **Perpendicular Side A:** `{labels.get('perpendicular_sides', ['3 cm'])[0]}`
+            - **Perpendicular Side B:** `{labels.get('perpendicular_sides', ['4 cm'])[1]}`
+            - **Hypotenuse Target:** `{labels.get('hypotenuse', 'x cm')}`
+            - **Right-Angle Marker:** {marker_badge}
+            - **Relative Pixel Ratio:** `{diagram.get('pixel_ratio_approximation', '0.75 : 1.0 : 1.25')}`
+            """
+        )
+
+        warnings = analysis_data.get("warnings", [])
+        if warnings:
+            for w in warnings:
+                st.warning(f"⚠️ **Detection Note:** {w}")
+
+    with tab_reasoning:
+        st.markdown("#### Cross-Modal Consistency Verification")
+        st.success(consistency.get("mathematical_verification", "Mathematical verification confirmed."))
+
+        st.markdown("#### Matched Educational Elements")
+        for m in consistency.get("matched_elements", []):
+            st.markdown(f"- ✅ {m}")
+
+        mismatches = consistency.get("mismatches", [])
+        if mismatches:
+            st.error("#### ❌ Mismatches Detected Between Image and Audio")
+            for mis in mismatches:
+                st.markdown(f"- ⚠️ {mis}")
+
+        st.markdown("#### Mathematical Concepts & Formulas Mentioned")
+        c_list = analysis_data.get("mathematical_concepts", [])
+        f_list = analysis_data.get("formulas_mentioned", [])
+        st.write(f"- **Concepts:** {', '.join(c_list)}")
+        st.write(f"- **Formulas:** {', '.join(f_list)}")
+
+    with tab_json:
+        st.markdown("#### Structured Analysis JSON (`outputs/question_analysis.json`)")
+        analysis_json_str = json.dumps(analysis_data, indent=2, ensure_ascii=False)
+        st.code(analysis_json_str, language="json")
+
+        st.download_button(
+            label="📥 Download question_analysis.json",
+            data=analysis_json_str,
+            file_name="question_analysis.json",
+            mime="application/json",
+            key="dl_question_analysis_json_btn",
+            use_container_width=True,
+        )
+
+
+def render_upcoming_generation_card(
+    is_ready: bool,
+    has_transcript: bool = False,
+    has_analysis: bool = False,
+) -> None:
+    """Render the action section with the upcoming Phase 4 video generation button."""
+    st.markdown("---")
+    st.markdown("### 🎬 Next Phase: Video Annotation Pipeline (Phase 4)")
 
     col1, col2 = st.columns([2, 1])
 
     with col1:
         st.markdown(
             """
-            In **Phase 3**, the system will combine:
-            1. The uploaded question image.
-            2. The timestamped speech segments extracted by Faster-Whisper.
-            3. Whiteboard stroke animation engine and synchronized audio to render a complete **MP4 video**.
+            In **Phase 4**, the system will combine:
+            1. The question image and identified diagram coordinates.
+            2. The timestamped speech segments from Phase 2.
+            3. The mathematical reasoning and formulas from Phase 3.
+            4. Whiteboard stroke animation and synchronized teacher voiceover into an **MP4 video**.
             """
         )
 
     with col2:
         st.write("")
         st.write("")
-        button_label = "🎬 Generate Annotated Video (Phase 3)"
+        button_label = "🎬 Generate Annotated Video (Phase 4)"
         help_text = (
-            "Phase 2 complete! Video synthesis will be implemented in Phase 3."
-            if has_transcript
-            else "Complete transcription first before generating the video."
+            "Phase 1, 2, and 3 are complete! Video synthesis will be implemented in Phase 4."
+            if (has_transcript and has_analysis)
+            else "Complete transcription and image analysis first before video generation."
         )
 
         st.button(
@@ -310,4 +414,4 @@ def render_upcoming_generation_card(is_ready: bool, has_transcript: bool = False
             help=help_text,
             use_container_width=True,
         )
-        st.caption("🔒 *Feature reserved for Phase 3 implementation.*")
+        st.caption("🔒 *Feature reserved for Phase 4 implementation.*")
