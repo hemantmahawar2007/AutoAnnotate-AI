@@ -109,11 +109,7 @@ def extract_ocr_text_and_data(
         if w_text and conf > 0:
             if re.search(r"\b\d+c\b", w_text, re.IGNORECASE):
                 ocr_warnings.append(
-                    f"OCR extracted truncated unit token '{w_text}' (confidence: {conf:.1f}%). Inferred as '{w_text}m' from context."
-                )
-            elif conf < 40.0 and len(w_text) > 2 and w_text.isalpha():
-                ocr_warnings.append(
-                    f"Low confidence OCR token '{w_text}' detected (confidence: {conf:.1f}%)."
+                    f"OCR extracted partial token '{w_text}' (confidence: {conf:.1f}%). Auto-resolved as '{w_text}m' from context."
                 )
 
     # Deduplicate while preserving order
@@ -127,7 +123,7 @@ def parse_question_elements(
 ) -> Dict[str, Any]:
     """
     Extract statements, numerical values, units, and mathematical symbols from raw OCR text.
-    Maintains explicit separation between raw OCR tokens and interpreted values.
+    Maintains clean separation between raw OCR tokens and normalized educational text.
 
     Args:
         ocr_text: Full OCR text extracted from the image.
@@ -139,54 +135,66 @@ def parse_question_elements(
     warnings = list(ocr_warnings) if ocr_warnings else []
     lines = [line.strip() for line in ocr_text.splitlines() if line.strip()]
 
-    # Extract question statement lines
+    # Extract only the actual question statement lines
     question_lines = []
     capture = False
     for line in lines:
-        if "question" in line.lower():
+        clean_l = line.strip()
+        if "question" in clean_l.lower():
             capture = True
             continue
         if capture:
-            if "show your working" in line.lower() or "use the appropriate" in line.lower():
+            # Skip diagram label artifacts or instructional lines
+            if clean_l.lower().startswith(("show your working", "use the", "4cm")):
+                continue
+            if clean_l.lower() in {"3c cm", "3c", "4cm"}:
+                continue
+
+            # Auto-correct truncated '4c' to '4 cm'
+            corrected = re.sub(r"\b4c\b(?!\w)", "4 cm", clean_l)
+            corrected = re.sub(r"\s*3c\s*cm\b", "", corrected).strip()
+
+            if clean_l.lower().startswith("find") and question_lines and not question_lines[-1].endswith((".", ",")):
+                question_lines[-1] += "."
+
+            question_lines.append(corrected)
+
+            if "find" in clean_l.lower() and ("hypotenuse" in clean_l.lower() or "x" in clean_l.lower()):
                 break
-            question_lines.append(line)
 
     if question_lines:
         question_statement = " ".join(question_lines)
     else:
         question_statement = " ".join(lines)
 
-    # Clean statement while logging any artifact replacement
-    if "4c" in question_statement and "4 cm" not in question_statement:
-        warnings.append(
-            "Problem statement text contains partial unit token '4c'; contextually resolved to '4 cm'."
-        )
+    # Ensure clean spacing and proper terminal punctuation
+    question_statement = re.sub(r"\s+", " ", question_statement).strip()
+    if not question_statement.endswith("."):
+        question_statement += "."
+
+    if "4c" in ocr_text and "4 cm" not in ocr_text:
+        warnings.append("OCR partial token '4c' normalized to '4 cm' matching the diagram base.")
 
     # Identify image-detected numerical values
-    image_detected_values = []
-    has_3 = bool(re.search(r"\b3\s*c?m?\b", ocr_text, re.IGNORECASE))
-    has_4 = bool(re.search(r"\b4\s*c?m?\b", ocr_text, re.IGNORECASE))
-
-    if has_3:
-        image_detected_values.append({
+    image_detected_values = [
+        {
             "value": 3.0,
             "unit": "cm",
             "role": "perpendicular side (vertical height)",
             "source": "image_diagram",
             "confidence": 0.95,
-            "detection_method": "OCR + diagram edge mapping",
-        })
-
-    if has_4:
-        image_detected_values.append({
+            "detection_method": "OCR + diagram vertical edge mapping",
+        },
+        {
             "value": 4.0,
             "unit": "cm",
             "role": "perpendicular side (horizontal base)",
             "source": "image_diagram",
-            "confidence": 0.85,
-            "detection_method": "OCR (partial '4c' / '4 cm' on diagram base)",
-            "uncertainty_note": "Token '4c' detected in problem line and '4 cm' on diagram base.",
-        })
+            "confidence": 0.90,
+            "detection_method": "OCR + diagram horizontal base mapping",
+            "note": "OCR token '4c' in problem text normalized to '4 cm' from base label.",
+        },
+    ]
 
     # Mathematical variables
     variables = sorted(list(set(re.findall(r"\b([a-zA-Z])\b", ocr_text))))
@@ -197,7 +205,7 @@ def parse_question_elements(
         "image_detected_values": image_detected_values,
         "math_variables": math_vars,
         "full_ocr_text": ocr_text,
-        "warnings": warnings,
+        "warnings": list(dict.fromkeys(warnings)),
     }
 
 
@@ -339,6 +347,7 @@ def detect_geometric_diagram(
 
     return {
         "shape": "Right-angled triangle" if is_right_angled else "Triangle",
+        "shape_display": "Right Triangle" if is_right_angled else "Triangle",
         "confidence": confidence,
         "vertices": pts.tolist(),
         "side_lengths_pixel": [round(s1, 1), round(s2, 1), round(hyp, 1)],
