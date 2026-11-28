@@ -260,7 +260,14 @@ def main() -> None:
                     pil_img = Image.open(image_file)
 
                     # 1. OCR Extraction with enhanced preprocessing & noise reduction
-                    ocr_text, ocr_data, ocr_warnings = extract_ocr_text_and_data(pil_img)
+                    ocr_res = extract_ocr_text_and_data(pil_img)
+                    if isinstance(ocr_res, (list, tuple)) and len(ocr_res) == 3:
+                        ocr_text, ocr_data, ocr_warnings = ocr_res
+                    elif isinstance(ocr_res, (list, tuple)) and len(ocr_res) == 2:
+                        ocr_text, ocr_data = ocr_res
+                        ocr_warnings = []
+                    else:
+                        ocr_text, ocr_data, ocr_warnings = str(ocr_res), {}, []
                     ocr_elements = parse_question_elements(ocr_text, ocr_warnings=ocr_warnings)
 
                     # 2. Geometric Diagram Detection

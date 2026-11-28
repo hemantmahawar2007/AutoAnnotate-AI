@@ -201,6 +201,26 @@ def parse_question_elements(
     }
 
 
+def safe_find_contours(
+    binary_image: np.ndarray,
+    mode=cv2.RETR_TREE,
+    method=cv2.CHAIN_APPROX_SIMPLE,
+) -> Tuple[List[np.ndarray], Optional[np.ndarray]]:
+    """
+    OpenCV 3.x / 4.x / 5.x compatible wrapper for cv2.findContours().
+    - OpenCV 4.x / 5.x returns (contours, hierarchy) [2 values].
+    - OpenCV 3.x returns (image, contours, hierarchy) [3 values].
+    Guarantees consistent 2-value return: (contours, hierarchy) regardless of OpenCV version.
+    """
+    res = cv2.findContours(binary_image, mode, method)
+    if len(res) == 2:
+        return res[0], res[1]
+    elif len(res) == 3:
+        return res[1], res[2]
+    else:
+        return res[0], None
+
+
 def detect_geometric_diagram(
     image_input: str | Path | Image.Image,
     ocr_data: Optional[Dict[str, Any]] = None,
@@ -233,7 +253,8 @@ def detect_geometric_diagram(
     gray = cv2.cvtColor(cv_img, cv2.COLOR_BGR2GRAY)
     edges = cv2.Canny(gray, 50, 150)
 
-    contours, hierarchy = cv2.findContours(edges, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
+    # Use OpenCV version-agnostic contour unpacking
+    contours, hierarchy = safe_find_contours(edges, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
 
     detected_triangle = None
     best_area = 0.0
@@ -297,7 +318,7 @@ def detect_geometric_diagram(
     y_max = min(h, corner_pt[1] + corner_box_size)
 
     corner_roi = edges[y_min:y_max, x_min:x_max]
-    roi_contours, _ = cv2.findContours(corner_roi, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
+    roi_contours, _ = safe_find_contours(corner_roi, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
     for c in roi_contours:
         c_area = cv2.contourArea(c)
         if 50 < c_area < (corner_box_size**2 * 0.8):
