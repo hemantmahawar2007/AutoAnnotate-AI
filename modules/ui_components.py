@@ -73,7 +73,7 @@ def render_sidebar(
         phase3_icon = "🟢" if has_analysis else ("🟡" if (has_image and has_transcript) else "⚪")
         st.markdown(f"**{phase3_icon} Phase 3: Image & Transcript Understanding**")
         st.write(
-            f"- OCR: Tesseract 5.5\n"
+            f"- OCR: Tesseract 5.5 (Denoised + Thresholded)\n"
             f"- Vision: OpenCV geometric detection\n"
             f"- Analysis: {'Generated' if has_analysis else 'Pending'}"
         )
@@ -86,7 +86,7 @@ def render_sidebar(
         st.subheader("Technical Specs")
         st.markdown(
             """
-            - **OCR Engine:** Tesseract 5.5 + PyTesseract
+            - **OCR Engine:** Tesseract 5.5 + OpenCV Pipeline
             - **Vision Engine:** OpenCV (Headless)
             - **STT Engine:** Faster-Whisper (tiny, int8)
             - **Cost:** $0.00 (100% Free & Local)
@@ -259,6 +259,7 @@ def render_phase3_analysis_section(
 ) -> None:
     """
     Render Phase 3 Question Image Analysis, Diagram Understanding, and Transcript Comparison.
+    Explicitly highlights separated value categories, OCR uncertainties, and penalized consistency score.
 
     Args:
         analysis_data: Output dictionary from generate_structured_analysis.
@@ -278,20 +279,25 @@ def render_phase3_analysis_section(
 
     with col2:
         conf = diagram.get("confidence", 0.0) * 100
-        st.metric(label="Detection Confidence", value=f"{conf:.1f}%")
+        st.metric(label="Diagram Confidence", value=f"{conf:.1f}%")
 
     with col3:
-        status_txt = consistency.get("status", "unknown").capitalize()
-        score_val = consistency.get("score", 1.0) * 100
-        st.metric(label="Consistency Status", value=f"{status_txt} ({score_val:.0f}%)")
+        status_txt = consistency.get("status", "unknown").replace("_", " ").title()
+        score_val = consistency.get("score", 0.88) * 100
+        st.metric(label="Consistency Score", value=f"{score_val:.0f}%", help="Penalized when OCR contains truncated or noisy tokens.")
 
     with col4:
         ans = analysis_data.get("expected_answer", "5 cm")
         st.metric(label="Calculated Answer", value=ans)
 
+    # Consistency banner
+    if consistency.get("score_explanation"):
+        st.info(f"ℹ️ **Consistency Evaluation:** {consistency['score_explanation']}")
+
     # 2. Detailed Tabbed Views
-    tab_ocr, tab_diagram, tab_reasoning, tab_json = st.tabs([
-        "📄 Extracted Question & OCR",
+    tab_ocr, tab_values, tab_diagram, tab_reasoning, tab_json = st.tabs([
+        "📄 Extracted OCR & Statement",
+        "🔢 Separated Numerical Values",
         "📐 Diagram & Geometric Analysis",
         "🎙️ Transcript Comparison & Reasoning",
         "💾 Analysis JSON & Export",
@@ -302,22 +308,45 @@ def render_phase3_analysis_section(
         q_text = analysis_data.get("extracted_question_text", "")
         st.info(f"**Problem:** {q_text}")
 
-        st.markdown("#### Numerical Values & Units Detected")
-        num_vals = analysis_data.get("numerical_values", [])
-        if num_vals:
-            col_a, col_b, col_c = st.columns(3)
-            for i, val_obj in enumerate(num_vals):
-                target_col = [col_a, col_b, col_c][i % 3]
-                with target_col:
-                    st.markdown(
-                        f"""
-                        <div class="panel-card" style="padding: 0.8rem 1rem; margin-bottom: 0.5rem;">
-                            <strong>{val_obj['value']} {val_obj['unit']}</strong><br/>
-                            <small style="color: #64748b;">Role: {val_obj.get('role', 'dimension')}</small>
-                        </div>
-                        """,
-                        unsafe_allow_html=True,
-                    )
+        warnings = analysis_data.get("warnings", [])
+        if warnings:
+            st.markdown("#### ⚠️ OCR Uncertainties & Artifacts")
+            for w in warnings:
+                st.warning(f"• {w}")
+
+    with tab_values:
+        st.markdown("#### Explicit Separation of Numerical Values by Origin")
+
+        num_data = analysis_data.get("numerical_values", {})
+        if isinstance(num_data, dict):
+            # 1. Image-detected
+            st.markdown("##### 📷 1. Image-Detected Values (OCR & Diagram Mapping)")
+            for item in num_data.get("image_detected", []):
+                conf_pct = item.get("confidence", 0.9) * 100
+                st.markdown(
+                    f"- **{item['value']} {item['unit']}** — *{item.get('role', 'dimension')}* "
+                    f"`[Confidence: {conf_pct:.0f}%]` "
+                    f"_{item.get('uncertainty_note', '')}_"
+                )
+
+            # 2. Transcript-derived
+            st.markdown("##### 🎙️ 2. Transcript-Derived Values (Teacher Spoken Explanation)")
+            for item in num_data.get("transcript_derived", []):
+                unit_str = f" {item['unit']}" if item.get('unit') and item['unit'] != 'none' else ""
+                st.markdown(
+                    f"- **{item['value']}{unit_str}** — *{item.get('role', 'spoken')}* "
+                    f"_(Context: \"{item.get('context', '')}\")_"
+                )
+
+            # 3. Mathematically calculated
+            st.markdown("##### 🧮 3. Mathematically Calculated Values (Pythagoras Theorem Formula)")
+            for item in num_data.get("mathematically_calculated", []):
+                st.markdown(
+                    f"- **{item['target']}:** `{item['formula']} = {item['value']} {item['unit']}` "
+                    f"&rarr; *Matches Teacher Answer:* `{'✅ Yes' if item.get('matches_transcript_answer') else '❌ No'}`"
+                )
+        else:
+            st.write(num_data)
 
     with tab_diagram:
         st.markdown("#### Geometric Diagram Inspection")
@@ -336,11 +365,6 @@ def render_phase3_analysis_section(
             """
         )
 
-        warnings = analysis_data.get("warnings", [])
-        if warnings:
-            for w in warnings:
-                st.warning(f"⚠️ **Detection Note:** {w}")
-
     with tab_reasoning:
         st.markdown("#### Cross-Modal Consistency Verification")
         st.success(consistency.get("mathematical_verification", "Mathematical verification confirmed."))
@@ -348,6 +372,11 @@ def render_phase3_analysis_section(
         st.markdown("#### Matched Educational Elements")
         for m in consistency.get("matched_elements", []):
             st.markdown(f"- ✅ {m}")
+
+        if consistency.get("uncertainties"):
+            st.markdown("#### ⚠️ Identified Uncertainties")
+            for u in consistency["uncertainties"]:
+                st.warning(f"- {u}")
 
         mismatches = consistency.get("mismatches", [])
         if mismatches:

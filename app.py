@@ -259,9 +259,9 @@ def main() -> None:
                         image_file.seek(0)
                     pil_img = Image.open(image_file)
 
-                    # 1. OCR Extraction
-                    ocr_text, ocr_data = extract_ocr_text_and_data(pil_img)
-                    ocr_elements = parse_question_elements(ocr_text)
+                    # 1. OCR Extraction with enhanced preprocessing & noise reduction
+                    ocr_text, ocr_data, ocr_warnings = extract_ocr_text_and_data(pil_img)
+                    ocr_elements = parse_question_elements(ocr_text, ocr_warnings=ocr_warnings)
 
                     # 2. Geometric Diagram Detection
                     diagram_results = detect_geometric_diagram(pil_img, ocr_data=ocr_data)

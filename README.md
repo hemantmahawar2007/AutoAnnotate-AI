@@ -93,17 +93,36 @@ AutoAnnotate-AI/
     "hypotenuse": "x cm",
     "right_angle_marker_detected": true
   },
-  "numerical_values": [
-    {"value": 3, "unit": "cm", "role": "perpendicular side (height)"},
-    {"value": 4, "unit": "cm", "role": "perpendicular side (base)"},
-    {"value": 5, "unit": "cm", "role": "calculated hypotenuse (final answer)"}
-  ],
+  "numerical_values": {
+    "image_detected": [
+      {"value": 3.0, "unit": "cm", "role": "perpendicular side (vertical height)", "source": "image_diagram", "confidence": 0.95},
+      {"value": 4.0, "unit": "cm", "role": "perpendicular side (horizontal base)", "source": "image_diagram", "confidence": 0.85, "uncertainty_note": "Token '4c' in problem line, '4 cm' on diagram base."}
+    ],
+    "transcript_derived": [
+      {"value": 3.0, "unit": "cm", "role": "perpendicular side (spoken)", "context": "perpendicular sides are three centimeters"},
+      {"value": 4.0, "unit": "cm", "role": "perpendicular side (spoken)", "context": "and four centimeters"},
+      {"value": 9.0, "unit": "none", "role": "square of side 3 (spoken)", "context": "three square is nine"},
+      {"value": 16.0, "unit": "none", "role": "square of side 4 (spoken)", "context": "four square is 16"},
+      {"value": 25.0, "unit": "none", "role": "sum of squares (spoken)", "context": "nine plus 16, which is 25"},
+      {"value": 5.0, "unit": "cm", "role": "final answer (spoken)", "context": "final answer is five centimeters"}
+    ],
+    "mathematically_calculated": [
+      {
+        "target": "hypotenuse (x)",
+        "formula": "x = √(3² + 4²) = √(9 + 16) = √25",
+        "value": 5.0,
+        "unit": "cm",
+        "matches_transcript_answer": true
+      }
+    ]
+  },
   "mathematical_concepts": [
     "Pythagoras Theorem",
     "Right-angled Triangle",
     "Hypotenuse",
     "Perpendicular Sides",
-    "Square Root Extraction"
+    "Square Root Extraction",
+    "Quadratic Powers (x²)"
   ],
   "formulas_mentioned": [
     "x² = 3² + 4²",
@@ -113,8 +132,9 @@ AutoAnnotate-AI/
   "transcript_summary": "The teacher explains the Pythagoras theorem for a right-angled triangle with perpendicular sides 3 cm and 4 cm. Using x² = 3² + 4² = 9 + 16 = 25, the hypotenuse x is calculated to be 5 cm.",
   "expected_answer": "5 cm",
   "image_transcript_consistency": {
-    "status": "consistent",
-    "score": 1.0,
+    "status": "consistent_with_ocr_uncertainty",
+    "score": 0.88,
+    "score_explanation": "Mathematical and geometric logic are fully aligned, but consistency is penalized from 100% to 88% due to minor OCR character truncation ('4c' instead of complete '4 cm') and diagram text noise.",
     "matched_elements": [
       "Geometric Shape: Right-angled triangle confirmed in both image and speech.",
       "Side A: 3 cm confirmed in both visual labels and audio explanation.",
@@ -122,9 +142,18 @@ AutoAnnotate-AI/
       "Target Variable: Hypotenuse labeled as 'x' in both diagram and teacher audio."
     ],
     "mismatches": [],
+    "uncertainties": [
+      "OCR extracted truncated unit token '4c' (confidence: 26.0%). Inferred as '4cm' from context.",
+      "OCR extracted truncated unit token '3c' (confidence: 86.0%). Inferred as '3cm' from context."
+    ],
     "mathematical_verification": "Mathematical validation: √(3² + 4²) = √(9 + 16) = √25 = 5.0 cm. This mathematically confirms the teacher's stated final answer of 5 cm."
   },
-  "warnings": []
+  "warnings": [
+    "Low confidence OCR token 'and' detected (confidence: 26.0%).",
+    "OCR extracted truncated unit token '4c' (confidence: 26.0%). Inferred as '4cm' from context.",
+    "OCR extracted truncated unit token '3c' (confidence: 86.0%). Inferred as '3cm' from context.",
+    "Problem statement text contains partial unit token '4c'; contextually resolved to '4 cm'."
+  ]
 }
 ```
 
