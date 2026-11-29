@@ -31,13 +31,26 @@ Thumbs.db
 *.swp
 *.swo
 
-# Project Data Directories (keep .gitkeep, ignore uploaded and generated content)
+# Project Data Directories (keep sample outputs & deliverables, ignore temporary runs)
 uploads/*
 !uploads/.gitkeep
 outputs/*
 !outputs/.gitkeep
+!outputs/explanation_transcript.json
+!outputs/question_analysis.json
+!outputs/annotated_video.mp4
+
+# Test and coverage artifacts
+.coverage
+htmlcov/
+.pytest_cache/
+tests/__pycache__/
 
 # Temporary and log files
 *.log
 *.tmp
 *.temp
+
+# Local Phase Backups
+backups/
+

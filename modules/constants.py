@@ -14,9 +14,11 @@ UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 OUTPUTS_DIR.mkdir(parents=True, exist_ok=True)
 
 # App Branding
-APP_TITLE = "AutoAnnotate AI"
-APP_SUBTITLE = "Smart Educational Video Generator — Syncing Spoken Explanations with Visual Annotations"
-APP_ICON = "✏️"
+APP_TITLE = "AutoAnnotate AI – Mathematics Edition"
+APP_SUBTITLE = "An Audio-Synchronized Automatic Annotation System for Mathematics."
+APP_DESCRIPTION = "Upload a mathematics question image and teacher explanation audio to automatically generate a synchronized teaching video with equations, mathematical steps, highlights, diagrams and annotations."
+APP_BADGE = "ONLY FOR MATHEMATICS"
+APP_ICON = "📐"
 
 # Supported File Formats
 ALLOWED_IMAGE_EXTENSIONS = ["png", "jpg", "jpeg"]

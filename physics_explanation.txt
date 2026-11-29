@@ -1,0 +1,33 @@
+Hello students.
+
+Today we are going to solve a Physics problem based on Newton's laws of motion.
+
+A block of mass five kilogram is placed on a frictionless inclined plane.
+
+The angle of inclination is thirty degrees.
+
+We have to find the acceleration of the block down the plane.
+
+First, let us identify the given values.
+
+Mass is five kilogram, angle is thirty degrees, and acceleration due to gravity is nine point eight meter per second squared.
+
+Since the inclined plane is frictionless, there is no frictional force acting on the block.
+
+The acceleration of the block down the inclined plane is given by the formula:
+
+a equals g sine theta.
+
+Now, substitute the values.
+
+Acceleration equals nine point eight multiplied by sine thirty degrees.
+
+We know that sine thirty degrees is equal to zero point five.
+
+Therefore, acceleration equals nine point eight multiplied by zero point five.
+
+Acceleration equals four point nine meter per second squared.
+
+So, the final answer is four point nine meter per second squared, down the inclined plane.
+
+Thank you.

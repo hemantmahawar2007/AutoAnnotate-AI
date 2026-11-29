@@ -1,0 +1,73 @@
+{
+  "audio_file": "explanation.wav",
+  "language": "en",
+  "language_probability": 0.9985,
+  "duration_seconds": 37.71,
+  "processing_time_seconds": 1.77,
+  "model": "tiny",
+  "compute_type": "int8",
+  "full_text": "Hello students. Today we are going to solve a question based on the Pythagoras theorem. We are given a right-angled triangle. The two perpendicular sides are three centimeters and four centimeters. We need to find the hypotenuse, which is X. According to the Pythagoras theorem, X square is equal to three square plus four square. Now, three square is nine and four square is 16. Therefore, X square equals nine plus 16, which is 25. Taking the square root on both sides, X equals five centimeters. So, our final answer is five centimeters.",
+  "segment_count": 10,
+  "segments": [
+    {
+      "id": 0,
+      "start": 0.0,
+      "end": 1.36,
+      "text": "Hello students."
+    },
+    {
+      "id": 1,
+      "start": 1.36,
+      "end": 5.84,
+      "text": "Today we are going to solve a question based on the Pythagoras theorem."
+    },
+    {
+      "id": 2,
+      "start": 5.84,
+      "end": 8.4,
+      "text": "We are given a right-angled triangle."
+    },
+    {
+      "id": 3,
+      "start": 8.4,
+      "end": 12.88,
+      "text": "The two perpendicular sides are three centimeters and four centimeters."
+    },
+    {
+      "id": 4,
+      "start": 12.88,
+      "end": 15.92,
+      "text": "We need to find the hypotenuse, which is X."
+    },
+    {
+      "id": 5,
+      "start": 15.92,
+      "end": 21.68,
+      "text": "According to the Pythagoras theorem, X square is equal to three square plus four square."
+    },
+    {
+      "id": 6,
+      "start": 21.68,
+      "end": 25.52,
+      "text": "Now, three square is nine and four square is 16."
+    },
+    {
+      "id": 7,
+      "start": 25.52,
+      "end": 30.16,
+      "text": "Therefore, X square equals nine plus 16, which is 25."
+    },
+    {
+      "id": 8,
+      "start": 30.16,
+      "end": 34.32,
+      "text": "Taking the square root on both sides, X equals five centimeters."
+    },
+    {
+      "id": 9,
+      "start": 34.32,
+      "end": 38.32,
+      "text": "So, our final answer is five centimeters."
+    }
+  ]
+}

@@ -1,0 +1,446 @@
+{
+  "plan_id": "plan_math_5739",
+  "subject": "Mathematics",
+  "topic": "Pythagoras Theorem / Right Triangle Geometry",
+  "confidence": 0.85,
+  "canvas": {
+    "width": 1600,
+    "height": 900
+  },
+  "duration": 37.71,
+  "layout_zones": {
+    "header": [
+      50,
+      15,
+      1550,
+      65
+    ],
+    "question_statement": [
+      50,
+      80,
+      860,
+      815
+    ],
+    "diagram": [
+      890,
+      400,
+      1555,
+      740
+    ],
+    "solution_card": [
+      890,
+      70,
+      1555,
+      385
+    ],
+    "subtitle_bar": [
+      0,
+      828,
+      1600,
+      900
+    ]
+  },
+  "events": [
+    {
+      "id": "evt_01_intro",
+      "type": "text",
+      "start_time": 0.0,
+      "end_time": 5.84,
+      "coordinates": {
+        "rect": [
+          60,
+          18,
+          1540,
+          62
+        ]
+      },
+      "content": "MATHEMATICS  |  Pythagoras Theorem / Right Triangle Geometry",
+      "visual_properties": {
+        "font_size": 20,
+        "text_color": [
+          245,
+          158,
+          11,
+          245
+        ]
+      },
+      "pedagogical_role": "introduction"
+    },
+    {
+      "id": "evt_02_prompt",
+      "type": "highlight",
+      "start_time": 1.36,
+      "end_time": 6.84,
+      "coordinates": {
+        "target_region": [
+          50,
+          80,
+          860,
+          815
+        ]
+      },
+      "content": "Objective: Solve a question based on the Pythagoras the",
+      "visual_properties": {
+        "stroke_color": [
+          14,
+          165,
+          233,
+          240
+        ],
+        "stroke_width": 2,
+        "opacity": 0.2
+      },
+      "pedagogical_role": "question_prompt"
+    },
+    {
+      "id": "evt_03_diagram_shape",
+      "type": "shape",
+      "start_time": 5.84,
+      "end_time": 37.71,
+      "coordinates": {
+        "points": [
+          [
+            930,
+            406
+          ],
+          [
+            930,
+            695
+          ],
+          [
+            1304,
+            695
+          ]
+        ]
+      },
+      "content": {
+        "shape_name": "triangle"
+      },
+      "visual_properties": {
+        "stroke_color": [
+          14,
+          165,
+          233,
+          240
+        ],
+        "stroke_width": 3,
+        "pulse": true
+      },
+      "pedagogical_role": "diagram_highlight"
+    },
+    {
+      "id": "evt_04_given_1",
+      "type": "label",
+      "start_time": 8.4,
+      "end_time": 37.71,
+      "coordinates": {
+        "rect": [
+          948,
+          532,
+          1058,
+          564
+        ]
+      },
+      "content": "a = 3 cm",
+      "visual_properties": {
+        "fill_color": [
+          15,
+          23,
+          42,
+          245
+        ],
+        "stroke_color": [
+          245,
+          158,
+          11,
+          245
+        ],
+        "text_color": [
+          253,
+          224,
+          71,
+          255
+        ],
+        "stroke_width": 2,
+        "font_size": 16,
+        "source_traceability": "diagram_label"
+      },
+      "pedagogical_role": "given_data"
+    },
+    {
+      "id": "evt_04_given_2",
+      "type": "label",
+      "start_time": 8.4,
+      "end_time": 37.71,
+      "coordinates": {
+        "rect": [
+          1075,
+          650,
+          1185,
+          682
+        ]
+      },
+      "content": "b = 4 cm",
+      "visual_properties": {
+        "fill_color": [
+          15,
+          23,
+          42,
+          245
+        ],
+        "stroke_color": [
+          245,
+          158,
+          11,
+          245
+        ],
+        "text_color": [
+          253,
+          224,
+          71,
+          255
+        ],
+        "stroke_width": 2,
+        "font_size": 16,
+        "source_traceability": "diagram_label"
+      },
+      "pedagogical_role": "given_data"
+    },
+    {
+      "id": "evt_04_hypotenuse",
+      "type": "label",
+      "start_time": 12.88,
+      "end_time": 37.71,
+      "coordinates": {
+        "rect": [
+          1200,
+          455,
+          1360,
+          489
+        ]
+      },
+      "content": "Hypotenuse = x",
+      "visual_properties": {
+        "fill_color": [
+          15,
+          23,
+          42,
+          235
+        ],
+        "stroke_color": [
+          6,
+          182,
+          212,
+          245
+        ],
+        "text_color": [
+          103,
+          232,
+          249,
+          255
+        ],
+        "stroke_width": 2,
+        "font_size": 16,
+        "source_traceability": "diagram_label"
+      },
+      "pedagogical_role": "given_data"
+    },
+    {
+      "id": "evt_05_formula_1",
+      "type": "equation",
+      "start_time": 15.92,
+      "end_time": 37.71,
+      "coordinates": {
+        "card_rect": [
+          890,
+          70,
+          1555,
+          385
+        ]
+      },
+      "content": {
+        "equation": "Formula:  a² + b² = c²",
+        "step_text": "Formula:  a² + b² = c²"
+      },
+      "visual_properties": {
+        "text_color": [
+          248,
+          250,
+          252,
+          255
+        ],
+        "font_size": 21,
+        "source_traceability": "mathematical_derivation"
+      },
+      "pedagogical_role": "formula_statement"
+    },
+    {
+      "id": "evt_05_formula_2",
+      "type": "equation",
+      "start_time": 17.5,
+      "end_time": 37.71,
+      "coordinates": {
+        "card_rect": [
+          890,
+          70,
+          1555,
+          385
+        ]
+      },
+      "content": {
+        "equation": "Step 1:   x² = 3² + 4²",
+        "step_text": "Step 1:   x² = 3² + 4²"
+      },
+      "visual_properties": {
+        "text_color": [
+          248,
+          250,
+          252,
+          255
+        ],
+        "font_size": 21,
+        "source_traceability": "mathematical_derivation"
+      },
+      "pedagogical_role": "calculation_step"
+    },
+    {
+      "id": "evt_05_formula_3",
+      "type": "equation",
+      "start_time": 21.68,
+      "end_time": 37.71,
+      "coordinates": {
+        "card_rect": [
+          890,
+          70,
+          1555,
+          385
+        ]
+      },
+      "content": {
+        "equation": "Step 2:   x² = 9 + 16",
+        "step_text": "Step 2:   x² = 9 + 16"
+      },
+      "visual_properties": {
+        "text_color": [
+          248,
+          250,
+          252,
+          255
+        ],
+        "font_size": 21,
+        "source_traceability": "mathematical_derivation"
+      },
+      "pedagogical_role": "calculation_step"
+    },
+    {
+      "id": "evt_05_formula_4",
+      "type": "equation",
+      "start_time": 25.52,
+      "end_time": 37.71,
+      "coordinates": {
+        "card_rect": [
+          890,
+          70,
+          1555,
+          385
+        ]
+      },
+      "content": {
+        "equation": "Step 3:   x² = 25",
+        "step_text": "Step 3:   x² = 25"
+      },
+      "visual_properties": {
+        "text_color": [
+          248,
+          250,
+          252,
+          255
+        ],
+        "font_size": 21,
+        "source_traceability": "mathematical_derivation"
+      },
+      "pedagogical_role": "calculation_step"
+    },
+    {
+      "id": "evt_05_formula_5",
+      "type": "equation",
+      "start_time": 30.16,
+      "end_time": 37.71,
+      "coordinates": {
+        "card_rect": [
+          890,
+          70,
+          1555,
+          385
+        ]
+      },
+      "content": {
+        "equation": "Step 4:   x = √25",
+        "step_text": "Step 4:   x = √25"
+      },
+      "visual_properties": {
+        "text_color": [
+          248,
+          250,
+          252,
+          255
+        ],
+        "font_size": 21,
+        "source_traceability": "mathematical_derivation"
+      },
+      "pedagogical_role": "calculation_step"
+    },
+    {
+      "id": "evt_07_final_answer",
+      "type": "text",
+      "start_time": 34.32,
+      "end_time": 37.71,
+      "coordinates": {
+        "rect": [
+          905,
+          329,
+          1540,
+          375
+        ]
+      },
+      "content": "🎯 FINAL ANSWER:  x = 5 cm  (Hypotenuse)",
+      "visual_properties": {
+        "fill_color": [
+          6,
+          78,
+          59,
+          250
+        ],
+        "stroke_color": [
+          52,
+          211,
+          153,
+          255
+        ],
+        "text_color": [
+          236,
+          253,
+          245,
+          255
+        ],
+        "stroke_width": 2,
+        "font_size": 20,
+        "source_traceability": "teacher_transcript_spoken",
+        "mathematically_verified": false
+      },
+      "pedagogical_role": "final_answer"
+    }
+  ],
+  "metadata": {
+    "schema_version": "1.0",
+    "generator": "AutoAnnotate AI Phase 6 Planner",
+    "timestamps_estimated": false,
+    "uncertainty_warnings": [],
+    "needs_manual_review": true,
+    "answer_traceability": {
+      "final_answer_present": true,
+      "source": "teacher_transcript_spoken",
+      "mathematically_verified": false
+    }
+  }
+}

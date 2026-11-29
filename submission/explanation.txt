@@ -1,0 +1,13 @@
+Hello students. Today we are going to solve a question based on the Pythagoras theorem.
+
+We are given a right angled triangle. The two perpendicular sides are 3 centimetres and 4 centimetres. We need to find the hypotenuse, which is x.
+
+According to the Pythagoras theorem, x square is equal to 3 square plus 4 square.
+
+Now, 3 square is 9 and 4 square is 16.
+
+Therefore, x square equals 9 plus 16, which is 25.
+
+Taking the square root on both sides, x equals 5 centimetres.
+
+So, our final answer is 5 centimetres.

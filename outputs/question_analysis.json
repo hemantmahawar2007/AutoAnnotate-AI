@@ -1,0 +1,227 @@
+{
+  "source_image": "sample_question.png",
+  "is_educational": true,
+  "document_type": "educational_question",
+  "extracted_question_text": "In the right-angled triangle shown below, the two perpendicular sides are 3 cm and 4 cm. Find the length of the hypotenuse x.",
+  "detected_diagram": {
+    "shape": "Right-angled triangle",
+    "shape_display": "Right Triangle",
+    "confidence": 0.95,
+    "diagram_type": "right_triangle",
+    "vertices": [
+      [
+        930,
+        418
+      ],
+      [
+        930,
+        695
+      ],
+      [
+        1304,
+        695
+      ]
+    ],
+    "has_right_angle_marker": true,
+    "side_lengths_pixel": [
+      278.7,
+      374.0,
+      489.0
+    ],
+    "pixel_ratio_approximation": "0.75 : 1.0 : 1.31",
+    "document_layout_regions": [
+      {
+        "type": "layout_box_or_table",
+        "rect": [
+          69,
+          224,
+          1531,
+          806
+        ],
+        "area": 848152.0
+      },
+      {
+        "type": "layout_box_or_table",
+        "rect": [
+          69,
+          224,
+          1531,
+          806
+        ],
+        "area": 848130.0
+      },
+      {
+        "type": "layout_box_or_table",
+        "rect": [
+          73,
+          228,
+          1527,
+          802
+        ],
+        "area": 832060.0
+      },
+      {
+        "type": "layout_box_or_table",
+        "rect": [
+          73,
+          228,
+          1527,
+          802
+        ],
+        "area": 832038.0
+      },
+      {
+        "type": "divider_or_column_border",
+        "rect": [
+          69,
+          54,
+          1531,
+          181
+        ],
+        "area": 183397.0
+      },
+      {
+        "type": "divider_or_column_border",
+        "rect": [
+          69,
+          54,
+          1531,
+          181
+        ],
+        "area": 183375.0
+      }
+    ]
+  },
+  "detected_labels": {
+    "perpendicular_sides": [
+      "3 cm",
+      "4 cm"
+    ],
+    "hypotenuse": "x cm",
+    "right_angle_marker_detected": true
+  },
+  "numerical_values": {
+    "image_detected": [
+      {
+        "value": 3.0,
+        "unit": "cm",
+        "role": "perpendicular side (vertical height)",
+        "source": "image_diagram",
+        "confidence": 0.95,
+        "detection_method": "OCR + diagram vertical edge mapping"
+      },
+      {
+        "value": 4.0,
+        "unit": "cm",
+        "role": "perpendicular side (horizontal base)",
+        "source": "image_diagram",
+        "confidence": 0.9,
+        "detection_method": "OCR + diagram horizontal base mapping",
+        "note": "OCR token '4c' in problem text normalized to '4 cm' from base label."
+      }
+    ],
+    "transcript_derived": [
+      {
+        "value": 3.0,
+        "unit": "cm",
+        "role": "perpendicular side (spoken)",
+        "context": "perpendicular sides are three centimeters"
+      },
+      {
+        "value": 4.0,
+        "unit": "cm",
+        "role": "perpendicular side (spoken)",
+        "context": "and four centimeters"
+      },
+      {
+        "value": 9.0,
+        "unit": "none",
+        "role": "square of side 3 (spoken)",
+        "context": "three square is nine"
+      },
+      {
+        "value": 16.0,
+        "unit": "none",
+        "role": "square of side 4 (spoken)",
+        "context": "four square is 16"
+      },
+      {
+        "value": 25.0,
+        "unit": "none",
+        "role": "sum of squares (spoken)",
+        "context": "nine plus 16, which is 25"
+      },
+      {
+        "value": 5.0,
+        "unit": "cm",
+        "role": "final answer (spoken)",
+        "context": "final answer is five centimeters"
+      }
+    ],
+    "mathematically_calculated": [
+      {
+        "target": "hypotenuse (x)",
+        "formula": "x = √(3² + 4²) = √(9 + 16) = √25",
+        "value": 5.0,
+        "unit": "cm",
+        "matches_transcript_answer": true
+      }
+    ]
+  },
+  "mathematical_concepts": [
+    "Pythagoras Theorem",
+    "Right-angled Triangle",
+    "Hypotenuse",
+    "Perpendicular Sides",
+    "Square Root Extraction",
+    "Quadratic Powers (x²)"
+  ],
+  "formulas_mentioned": [
+    "x² = 3² + 4²",
+    "x² = 9 + 16 = 25",
+    "x = √25 = 5 cm"
+  ],
+  "transcript_summary": "The teacher explains the Pythagoras theorem for a right-angled triangle with perpendicular sides 3 cm and 4 cm. Using x² = 3² + 4² = 9 + 16 = 25, the hypotenuse x is calculated to be 5 cm.",
+  "expected_answer": "x = 5 cm",
+  "exact_solution": {
+    "has_solution": true,
+    "problem_statement": "In the right-angled triangle shown below, the two perpendicular sides are 3 cm and 4 cm. Find the length of the hypotenuse x.",
+    "theorem": "Pythagoras Theorem (a² + b² = c²)",
+    "target_variable": "Hypotenuse (x)",
+    "given_sides": {
+      "perpendicular_side_a": "3 cm",
+      "perpendicular_side_b": "4 cm"
+    },
+    "formula": "x² = a² + b²",
+    "step_by_step_derivation": [
+      "Step 1: Identify given perpendicular sides from diagram: a = 3 cm, b = 4 cm",
+      "Step 2: Apply the Pythagoras Theorem for right-angled triangles: x² = 3² + 4²",
+      "Step 3: Calculate the squares: x² = 9 + 16 = 25",
+      "Step 4: Take the positive square root on both sides: x = √25 = 5 cm"
+    ],
+    "final_exact_answer": "x = 5 cm",
+    "matches_teacher_audio": true,
+    "verification_status": "100% Mathematically Verified"
+  },
+  "image_transcript_consistency": {
+    "status": "consistent_with_minor_ocr_normalization",
+    "score": 0.96,
+    "score_explanation": "Mathematical and geometric logic are 100% verified (x = 5 cm). High consistency score (96%) with automatic contextual normalization of OCR token '4c' to '4 cm' matching the diagram base.",
+    "matched_elements": [
+      "Geometric Shape: Right-angled triangle confirmed in both image and speech.",
+      "Side A: 3 cm confirmed in both visual labels and audio explanation.",
+      "Side B: 4 cm confirmed in both visual labels and audio explanation.",
+      "Target Variable: Hypotenuse labeled as 'x' in both diagram and teacher audio."
+    ],
+    "mismatches": [],
+    "uncertainties": [
+      "OCR extracted partial token '4c' (confidence: 26.0%). Auto-resolved as '4cm' from context.",
+      "OCR extracted partial token '3c' (confidence: 86.0%). Auto-resolved as '3cm' from context."
+    ],
+    "mathematical_verification": "Mathematical validation: √(3² + 4²) = √(9 + 16) = √25 = 5.0 cm. This mathematically confirms the teacher's stated final answer of 5 cm."
+  },
+  "warnings": [
+    "OCR extracted partial token '4c' (confidence: 26.0%). Auto-resolved as '4cm' from context.",
+    "OCR extracted partial token '3c' (confidence: 86.0%). Auto-resolved as '3cm' from context."
+  ]
+}
