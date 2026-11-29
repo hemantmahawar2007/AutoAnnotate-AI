@@ -118,11 +118,14 @@ SUBJECT_STYLING: Dict[str, Dict[str, Any]] = {
 def find_matching_segment_timestamp(
     segments: List[Dict[str, Any]],
     search_tokens: List[str],
-    fallback_time: float,
+    fallback_time: Optional[float] = None,
     match_mode: str = "first",
-) -> float:
+    intra_segment_offset: bool = True,
+) -> Optional[float]:
     """
     Find the start time of the speech segment that semantically matches given search tokens.
+    If intra_segment_offset is True and the matching token occurs within a long segment,
+    calculates proportional intra-segment offset for precise word/step alignment.
     If no segment matches, returns fallback_time.
     """
     if not segments:
@@ -130,21 +133,34 @@ def find_matching_segment_timestamp(
 
     candidates = []
     for s in segments:
-        text_lower = s.get("text", "").lower()
+        text = s.get("text", "")
+        text_lower = text.lower()
+        seg_start = float(s.get("start", 0.0))
+        seg_end = float(s.get("end", seg_start))
+        seg_dur = max(0.0, seg_end - seg_start)
+
         for tok in search_tokens:
             if not tok:
                 continue
             tok_lower = tok.lower().strip()
+            char_pos = -1
             # If short alphanumeric token (e.g. '16' or '44' or '3'), match as whole word
             if len(tok_lower) <= 3 and tok_lower.isalnum():
                 pattern = rf"\b{re.escape(tok_lower)}\b"
-                if re.search(pattern, text_lower):
-                    candidates.append(float(s.get("start", fallback_time)))
-                    break
+                m = re.search(pattern, text_lower)
+                if m:
+                    char_pos = m.start()
             else:
-                if tok_lower in text_lower:
-                    candidates.append(float(s.get("start", fallback_time)))
-                    break
+                char_pos = text_lower.find(tok_lower)
+
+            if char_pos != -1:
+                if intra_segment_offset and seg_dur > 1.5 and len(text) > 0:
+                    frac = char_pos / len(text)
+                    t_est = seg_start + (frac * seg_dur)
+                else:
+                    t_est = seg_start
+                candidates.append(round(t_est, 2))
+                break
 
     if candidates:
         return candidates[0] if match_mode == "first" else candidates[-1]
@@ -641,10 +657,26 @@ def plan_annotations_dynamically(
     else:
         # Universal equation generation for general STEM subjects
         equations = question_understanding.get("equations", [])
-        for idx, eq in enumerate(equations[:6]):
+        num_eqs = len(equations)
+
+        max_given_time = max(
+            [e["start_time"] for e in events if e.get("pedagogical_role") in (PedagogicalRole.GIVEN_DATA, PedagogicalRole.GIVEN_DATA.value)],
+            default=0.0
+        )
+        t_intro_end = min(7.0, segments[0]["end"]) if segments else 5.0
+        t_explain_start = segments[1]["start"] if len(segments) > 1 else max(t_intro_end, 3.0)
+        if max_given_time > 0 and len(segments) > 2:
+            t_explain_start = max(t_explain_start, max_given_time + 1.0)
+        t_explain_end = max(t_explain_start + 4.0, resolved_duration - 4.0)
+        default_step_interval = (t_explain_end - t_explain_start) / max(1, num_eqs)
+        prev_step_start = t_explain_start - 1.0
+
+        for idx, eq in enumerate(equations[:7]):
             # Precise speech keyword matching for equation synchronization
             eq_keywords = []
             eq_lower = eq.lower()
+
+            # Physics: Newton's Laws / Kinematics
             if "g · sin" in eq_lower or "g sin" in eq_lower:
                 eq_keywords.extend(["formula", "g sine theta", "g-sign", "acceleration down the plane", "sine theta"])
             elif "9.8 · sin" in eq_lower or "9.8 * sin" in eq_lower or "9.8 x sin" in eq_lower:
@@ -655,18 +687,106 @@ def plan_annotations_dynamically(
                 eq_keywords.extend(["9.8 multiplied by 0.5", "multiplied by zero point five", "9.8 times 0.5"])
             elif "4.9" in eq_lower:
                 eq_keywords.extend(["4.9", "four point nine", "final answer"])
-            elif "log" in eq_lower:
+
+            # Category 1: Linear Algebra (e.g. 2x + 6 = 16)
+            elif "2x + 6" in eq_lower or "2x+6" in eq_lower:
+                eq_keywords.extend(["given the equation", "we are given", "linear algebra", "equation 2x", "2x plus 6", "2x + 6"])
+            elif "16 - 6" in eq_lower or "subtract" in eq_lower:
+                eq_keywords.extend(["subtract 6", "subtract", "from both sides", "subtracting 6", "minus 6"])
+            elif "2x = 10" in eq_lower:
+                eq_keywords.extend(["gives 2x equals 10", "2x equals 10", "2x = 10", "equals 10"])
+            elif "10 / 2" in eq_lower or "10/2" in eq_lower:
+                eq_keywords.extend(["divide both sides", "by 2", "divide", "10 divided by 2"])
+            elif eq_lower.strip() in ("x = 5", "x=5"):
+                eq_keywords.extend(["final answer x equals 5", "x equals 5", "gives our final answer"])
+
+            # Category 2: Quadratic Equations (e.g. x² - 5x + 6 = 0)
+            elif "5x + 6" in eq_lower or "- 5x" in eq_lower or "x² - 5x" in eq_lower:
+                eq_keywords.extend(["quadratic equation", "x squared minus 5x", "minus 5x plus 6", "given equation"])
+            elif "(x - 2)" in eq_lower or "(x - 3)" in eq_lower or "factor" in eq_lower:
+                eq_keywords.extend(["factorizing", "factors", "x minus 2", "x minus 3", "factor"])
+            elif "x - 2 = 0" in eq_lower or "x - 3 = 0" in eq_lower:
+                eq_keywords.extend(["either", "or", "x minus 2 equals 0", "x minus 3 equals 0"])
+            elif "x = 2" in eq_lower or "x = 3" in eq_lower:
+                eq_keywords.extend(["x equals 2", "x equals 3", "two and three", "roots", "solutions"])
+
+            # Category 3: Geometry (Triangle Area)
+            elif "base · height" in eq_lower or "base * height" in eq_lower or "½ · base" in eq_lower:
+                eq_keywords.extend(["formula for the area", "half base times height", "half times base", "area of a triangle"])
+            elif "8 · 5" in eq_lower or "8 * 5" in eq_lower:
+                eq_keywords.extend(["base is 8", "height is 5", "substitute", "substituting", "8 times 5"])
+            elif "½ · 40" in eq_lower or "40" in eq_lower:
+                eq_keywords.extend(["8 times 5 is 40", "half of 40", "40"])
+            elif "20 cm²" in eq_lower or "area = 20" in eq_lower:
+                eq_keywords.extend(["20 square centimeters", "twenty", "20 cm", "final area"])
+
+            # Category 4: Trigonometry
+            elif "sin(30°) + cos(60°)" in eq_lower:
+                eq_keywords.extend(["evaluate", "trigonometric", "sin 30", "cos 60", "sine 30"])
+            elif "sin(30°)" in eq_lower:
+                eq_keywords.extend(["sin 30 is", "sine 30", "half", "0.5", "one half"])
+            elif "cos(60°)" in eq_lower:
+                eq_keywords.extend(["cos 60 is", "cosine 60", "also half", "one half", "0.5"])
+            elif "½ + ½" in eq_lower or "= 1" in eq_lower:
+                eq_keywords.extend(["half plus half", "adding them", "gives 1", "equals 1"])
+
+            # Category 5: Differential Calculus
+            elif "x² + 3x" in eq_lower:
+                eq_keywords.extend(["given function", "differentiate", "x squared plus 3x"])
+            elif "d/dx [x²]" in eq_lower or "d/dx[x²]" in eq_lower:
+                eq_keywords.extend(["derivative of x squared", "power rule", "gives 2x", "2x"])
+            elif "d/dx [3x]" in eq_lower or "d/dx[3x]" in eq_lower:
+                eq_keywords.extend(["derivative of 3x", "is 3", "three"])
+            elif "2x + 3" in eq_lower or "f'(x)" in eq_lower:
+                eq_keywords.extend(["sum rule", "f prime", "2x plus 3", "final derivative"])
+
+            # Category 6: Integral Calculus
+            elif "∫ 2x dx" in eq_lower or "2x dx" in eq_lower:
+                eq_keywords.extend(["integrate", "integral of 2x", "with respect to x"])
+            elif "2 · ∫ x dx" in eq_lower or "2 * ∫" in eq_lower:
+                eq_keywords.extend(["constant out", "pull out 2", "integral of x", "two times"])
+            elif "x² / 2" in eq_lower or "x^2 / 2" in eq_lower:
+                eq_keywords.extend(["power rule for integration", "x squared over 2", "plus c"])
+            elif "x² + c" in eq_lower or "x^2 + c" in eq_lower:
+                eq_keywords.extend(["cancelling 2", "x squared plus c", "final integral", "final answer"])
+
+            # Category 7: Coordinate Geometry
+            elif "x₂ - x₁" in eq_lower or "x2 - x1" in eq_lower or "distance formula" in eq_lower:
+                eq_keywords.extend(["distance formula", "distance between two points"])
+            elif "4 - 1" in eq_lower or "6 - 2" in eq_lower:
+                eq_keywords.extend(["substituting", "4 minus 1", "6 minus 2"])
+            elif "3² + 4²" in eq_lower or "3^2 + 4^2" in eq_lower:
+                eq_keywords.extend(["3 squared", "4 squared", "3 square plus 4 square"])
+            elif "9 + 16" in eq_lower or "√25" in eq_lower:
+                eq_keywords.extend(["9 plus 16", "root 25", "square root of 25", "25"])
+            elif eq_lower.strip() in ("d = 5", "d=5"):
+                eq_keywords.extend(["distance is 5", "5 units", "equals 5", "final answer"])
+
+            # Category 8: Logarithmic Equations
+            elif "log" in eq_lower and ("x - 2" in eq_lower or "x(x" in eq_lower):
                 eq_keywords.extend(["logarithm property", "single logarithm", "x multiplied by x minus 2", "combine both logarithms"])
             elif "2³ = 8" in eq_lower or "= 8" in eq_lower or "2^3" in eq_lower:
                 eq_keywords.extend(["exponential form", "equals 8", "multiplied by x minus 2 equals 8", "8"])
             elif "x² - 2x - 8" in eq_lower or "- 8 = 0" in eq_lower:
                 eq_keywords.extend(["expanding", "x squared minus 2x", "minus 8 equals 0", "equals 0"])
-            elif "(x - 4)" in eq_lower or "factoriz" in eq_lower:
+            elif "(x - 4)" in eq_lower:
                 eq_keywords.extend(["factorizing", "x minus 4", "x plus 2"])
             elif "x > 2" in eq_lower or "domain" in eq_lower or "x ≠ -2" in eq_lower:
                 eq_keywords.extend(["domain", "greater than 2", "minus 2 is not valid", "not valid", "valid"])
+
+            # Chemistry / Reaction equations
+            elif "->" in eq_lower or "→" in eq_lower or "co2" in eq_lower or "ch4" in eq_lower or "yields" in eq_lower:
+                eq_keywords.extend(["balanced chemical equation", "chemical equation", "balanced", "yields", "reaction", "mole"])
+
+            # Generic fallbacks
             elif "sin" in eq_lower:
                 eq_keywords.extend(["sine", "sin"])
+            elif "cos" in eq_lower:
+                eq_keywords.extend(["cosine", "cos"])
+            elif "tan" in eq_lower:
+                eq_keywords.extend(["tangent", "tan"])
+            elif "log" in eq_lower:
+                eq_keywords.extend(["log", "logarithm"])
             elif "9.8" in eq_lower:
                 eq_keywords.extend(["9.8", "nine point eight", "gravity"])
             elif "0.5" in eq_lower:
@@ -677,9 +797,16 @@ def plan_annotations_dynamically(
                 t_eq_step = find_matching_segment_timestamp(segments, eq_keywords, fallback_time=None)
 
             if t_eq_step is None:
-                # Fallback to distributed timing
-                t_base = min(resolved_duration * 0.35, 10.0) if not segments else segments[min(idx + 2, len(segments) - 1)]["start"]
-                t_eq_step = min(resolved_duration - 2.0, t_base + (idx * 2.5))
+                # Proportional step spacing within explanation window
+                t_eq_step = t_explain_start + (idx * default_step_interval)
+
+            # Strictly enforce sequential progression: each step must start after the previous step
+            if t_eq_step <= prev_step_start:
+                t_eq_step = prev_step_start + 0.85
+
+            # Clamp step time before final answer window
+            t_eq_step = min(resolved_duration - 2.5, t_eq_step)
+            prev_step_start = t_eq_step
 
             events.append(
                 create_annotation_event(
@@ -736,6 +863,29 @@ def plan_annotations_dynamically(
             fallback_time=min(34.32, resolved_duration * 0.88),
             match_mode="last",
         )
+
+        # STRICT PEDAGOGICAL INVARIANT:
+        # The Final Answer badge must appear strictly AFTER all equation/calculation steps are shown!
+        formula_events = [
+            e for e in events 
+            if e.get("pedagogical_role") in (
+                PedagogicalRole.FORMULA_STATEMENT, 
+                PedagogicalRole.FORMULA_STATEMENT.value,
+                PedagogicalRole.CALCULATION_STEP,
+                PedagogicalRole.CALCULATION_STEP.value,
+            )
+        ]
+        if formula_events:
+            max_step_start = max(e["start_time"] for e in formula_events)
+            if t_final_start <= max_step_start:
+                t_final_start = max_step_start + 1.2
+
+        # Ensure final answer stays within video duration
+        if t_final_start >= resolved_duration - 0.5:
+            if formula_events:
+                t_final_start = max(max_step_start + 0.5, resolved_duration - 2.5)
+            else:
+                t_final_start = max(1.0, resolved_duration - 2.5)
 
         ans_rect = [
             solution_card_rect[0] + 15,
