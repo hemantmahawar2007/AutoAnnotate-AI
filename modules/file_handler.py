@@ -2,6 +2,7 @@
 File handling, validation, and metadata extraction for AutoAnnotate AI.
 """
 import os
+import io
 from pathlib import Path
 from typing import Dict, Any, Optional, Tuple, Union
 from PIL import Image
@@ -12,17 +13,19 @@ from modules.constants import (
 )
 
 
-class VirtualUploadedFile:
+class VirtualUploadedFile(io.BytesIO):
     """
-    Duck-typed wrapper adapting a local file Path into a Streamlit UploadedFile interface.
-    Implements .name, .size, .type, .read, .seek, .tell, .getvalue, and __fspath__.
+    Adapter wrapping a local file Path into a Streamlit UploadedFile and BytesIO interface.
+    Implements .name, .size, .type, .format, .path, and __fspath__ natively.
     """
     def __init__(self, file_path: Union[str, Path], mime_type: str = ""):
         self.path = Path(file_path).resolve()
         self.name = self.path.name
-        self.size = self.path.stat().st_size if self.path.exists() else 0
+        content = self.path.read_bytes() if self.path.exists() else b""
+        super().__init__(content)
+        self.size = len(content)
+        ext = self.path.suffix.lstrip(".").lower()
         if not mime_type:
-            ext = self.path.suffix.lstrip(".").lower()
             if ext in ("png", "jpg", "jpeg", "webp"):
                 mime_type = f"image/{'jpeg' if ext in ('jpg', 'jpeg') else ext}"
             elif ext in ("wav", "mp3", "m4a", "ogg"):
@@ -30,26 +33,7 @@ class VirtualUploadedFile:
             else:
                 mime_type = "application/octet-stream"
         self.type = mime_type
-        self._f = None
-
-    def read(self, *args):
-        if self._f is None or self._f.closed:
-            self._f = open(self.path, "rb")
-        return self._f.read(*args)
-
-    def seek(self, pos=0, whence=0):
-        if self._f is None or self._f.closed:
-            self._f = open(self.path, "rb")
-        return self._f.seek(pos, whence)
-
-    def tell(self):
-        if self._f is None or self._f.closed:
-            return 0
-        return self._f.tell()
-
-    def getvalue(self) -> bytes:
-        with open(self.path, "rb") as f:
-            return f.read()
+        self.format = "PNG" if ext == "png" else ("JPEG" if ext in ("jpg", "jpeg") else ext.upper())
 
     def __fspath__(self) -> str:
         return str(self.path)
@@ -59,11 +43,6 @@ class VirtualUploadedFile:
 
     def __repr__(self) -> str:
         return f"VirtualUploadedFile({self.path.name}, size={self.size}, type={self.type})"
-
-    def close(self):
-        if self._f and not self._f.closed:
-            self._f.close()
-            self._f = None
 
 
 def format_file_size(size_bytes: int) -> str:

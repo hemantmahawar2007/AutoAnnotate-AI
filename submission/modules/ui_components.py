@@ -151,7 +151,11 @@ def render_image_preview_card(image_file, image_info: Optional[Dict[str, Any]]) 
     """Render the image upload preview and metadata pills."""
     if image_file and image_info:
         st.markdown("#### Image Preview")
-        st.image(image_file, caption=image_info.get("name"), use_container_width=True)
+        img_source = getattr(image_file, "path", None)
+        if img_source and Path(img_source).exists():
+            st.image(str(img_source), caption=image_info.get("name"), use_container_width=True)
+        else:
+            st.image(image_file, caption=image_info.get("name"), use_container_width=True)
 
         st.markdown(
             f"""
@@ -181,7 +185,11 @@ def render_audio_player_card(audio_file, audio_info: Optional[Dict[str, Any]]) -
     """Render the audio playback controls and format metadata."""
     if audio_file and audio_info:
         st.markdown("#### Audio Playback")
-        st.audio(audio_file, format=audio_info.get("mime_type", "audio/mp3"))
+        aud_source = getattr(audio_file, "path", None)
+        if aud_source and Path(aud_source).exists():
+            st.audio(str(aud_source), format=audio_info.get("mime_type", "audio/mp3"))
+        else:
+            st.audio(audio_file, format=audio_info.get("mime_type", "audio/mp3"))
 
         st.markdown(
             f"""
