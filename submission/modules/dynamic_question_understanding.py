@@ -823,9 +823,14 @@ def analyze_question_dynamic(
     if isinstance(actual_trans, dict) and "segments" in actual_trans:
         for seg in actual_trans["segments"]:
             stext = seg.get("text", "")
-            sp_eq = normalize_spoken_math_to_equation(stext)
-            if sp_eq and sp_eq not in equations:
-                equations.append(sp_eq)
+            clauses = re.split(r"[.?!;]|\b(?:first|next|then|finally|which gives|this gives)\b", stext, flags=re.IGNORECASE)
+            for c in clauses:
+                c_clean = c.strip()
+                if not c_clean:
+                    continue
+                sp_eq = normalize_spoken_math_to_equation(c_clean)
+                if sp_eq and sp_eq not in equations:
+                    equations.append(sp_eq)
 
     # Ensure derivation equations and expected answer across Mathematics categories
     combined_lower = combined_text.lower()
