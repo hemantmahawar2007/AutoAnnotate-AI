@@ -35,6 +35,11 @@ SUBJECT_KEYWORDS: Dict[str, Dict[str, float]] = {
         "square root": 1.5, "exponent": 1.2, "slope": 1.2, "tangent": 1.2,
         "cosine": 1.5, "sine": 1.5, "perpendicular": 1.2, "arithmetic": 1.2,
         "distance": 1.2, "solve": 1.0,
+        # Fundamental Math, Arithmetic, & Logic Puzzles
+        "math": 2.2, "mathematics": 2.5, "puzzle": 1.8, "pattern": 1.8,
+        "plus": 1.5, "minus": 1.5, "times": 1.5, "equals": 1.5, "sum": 1.5,
+        "add": 1.2, "subtract": 1.2, "multiply": 1.2, "divide": 1.2,
+        "calculate": 1.5, "evaluate": 1.5, "sequence": 1.5,
     },
     "Physics": {
         # High-weight terms
@@ -157,6 +162,9 @@ SUBJECT_UNITS: Dict[str, List[Tuple[str, float]]] = {
 # Mathematical, Chemical, and Code Notation Patterns
 SUBJECT_NOTATIONS: Dict[str, List[Tuple[str, float]]] = {
     "Mathematics": [
+        (r"\b\d+\s*[\+\-\*\/×÷·]\s*\d+\s*=\s*(?:\d+|\?)", 2.5),  # Arithmetic equations: 1 + 4 = 5, 2 + 5 = 12, 3 + 6 = 21, 8 + 11 = ?
+        (r"\b\d+\s*[\+\-\*\/×÷·]\s*\d+\b", 1.5),                 # Arithmetic expressions: 1 + 4
+        (r"\b[a-zA-Z0-9]+\s*[\+\-\*\/×÷·]\s*[a-zA-Z0-9]+\s*=\s*[a-zA-Z0-9]+", 2.2), # General algebra: a + b = c, 2x + 6 = 16
         (r"[a-zA-Z]\s*\^2|[a-zA-Z]²", 1.8),
         (r"√\s*\d+|\\sqrt\{", 2.2),
         (r"\\int|∫", 2.5),
@@ -449,12 +457,25 @@ def detect_subject(
     # 3. Match Mathematical / Chemical / Code Notations
     for subj, notation_list in SUBJECT_NOTATIONS.items():
         for pattern, weight in notation_list:
-            in_ocr = bool(raw_combined and re.search(pattern, raw_combined))
-            if in_ocr:
-                match_obj = re.search(pattern, raw_combined)
-                matched_str = match_obj.group(0).strip() if match_obj else pattern
-                subject_matched_notations[subj].add(matched_str)
-                subject_scores[subj] += weight
+            ocr_matches = [m.group(0).strip() for m in re.finditer(pattern, ocr_text or "")] if ocr_text else []
+            trans_matches = [m.group(0).strip() for m in re.finditer(pattern, transcript_text or "")] if transcript_text else []
+
+            distinct_matches = set(ocr_matches) | set(trans_matches)
+            if distinct_matches:
+                for match_str in distinct_matches:
+                    subject_matched_notations[subj].add(match_str)
+
+                # Score matches (credited up to 3 distinct matches per pattern)
+                effective_count = min(len(distinct_matches), 3)
+                score = weight * effective_count
+                if ocr_matches and trans_matches:
+                    score += 1.0
+                subject_scores[subj] += score
+
+                if ocr_matches:
+                    ocr_scores[subj] += weight * min(len(set(ocr_matches)), 3)
+                if trans_matches:
+                    trans_scores[subj] += weight * min(len(set(trans_matches)), 3)
 
     # Count distinct indicator signals per subject
     indicator_counts: Dict[str, int] = {}
@@ -605,17 +626,24 @@ def detect_subject(
     ocr_qualifying = [s for s in VALID_SUBJECTS if s != "Non-Educational Document" and ocr_scores[s] >= 2.5]
     trans_qualifying = [s for s in VALID_SUBJECTS if s != "Non-Educational Document" and trans_scores[s] >= 2.5]
 
-    # Modal conflict occurs when both modalities have strong distinct domains but zero mutual corroboration
+    # Modal conflict occurs when both modalities have strong distinct domains but zero mutual corroboration,
+    # or when the visual image's primary subject diverges completely from the spoken audio's content
     if ocr_qualifying and trans_qualifying:
-        common_subjects = set(ocr_qualifying) & set(trans_qualifying)
-        if not common_subjects:
+        if ocr_top and trans_top and ocr_top != trans_top and trans_scores.get(ocr_top, 0.0) < 1.5:
             conflicting_modalities = True
             final_confidence = min(final_confidence, 0.60)
-            # The core problem presented visually is the question image.
-            # Divergent spoken audio must not override the visual question subject.
-            if ocr_top:
-                primary_subject = ocr_top
-                secondary_subject = trans_top
+            primary_subject = ocr_top
+            secondary_subject = trans_top
+        else:
+            common_subjects = set(ocr_qualifying) & set(trans_qualifying)
+            if not common_subjects:
+                conflicting_modalities = True
+                final_confidence = min(final_confidence, 0.60)
+                # The core problem presented visually is the question image.
+                # Divergent spoken audio must not override the visual question subject.
+                if ocr_top:
+                    primary_subject = ocr_top
+                    secondary_subject = trans_top
 
     # 8. Needs Manual Review Determination
     needs_review = (

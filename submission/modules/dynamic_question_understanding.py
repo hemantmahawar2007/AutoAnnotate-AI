@@ -43,6 +43,7 @@ SUBJECT_TOPIC_RULES: Dict[str, List[Tuple[List[str], str]]] = {
         (["probability", "permutation", "combination", "dice", "coin"], "Probability & Combinatorics"),
         (["matrix", "determinant", "eigenvalue"], "Linear Algebra & Matrices"),
         (["circle", "radius", "diameter", "circumference", "chord"], "Circle Geometry"),
+        (["puzzle", "pattern", "arithmetic", "+", "=", "sequence"], "Arithmetic Reasoning & Number Patterns"),
     ],
     "Physics": [
         (["inclined plane", "incline", "frictionless", "angle of inclination", "down the plane"], "Newton's Laws of Motion / Inclined Plane"),
@@ -238,18 +239,42 @@ def extract_equations_and_formulas(text: str) -> List[str]:
         return []
 
     formulas = []
-    # Pattern 1: Mathematical equations with '=' (confined to short expressions, not sentences)
+    # Pattern 0: Direct arithmetic equations (e.g. 1 + 4 = 5, 2 + 5 = 12, 3 + 6 = 21, 8 + 11 = ?)
+    arith_pat = r"\b(\d+\s*[\+\-\*\/×÷·]\s*\d+)\s*=\s*(\d+|\?)"
+    for m in re.finditer(arith_pat, text):
+        clean_eq = f"{m.group(1).strip()} = {m.group(2).strip()}"
+        if clean_eq not in formulas:
+            formulas.append(clean_eq)
+
+    # Pattern 1: Mathematical equations with '=' (line-by-line and inline clauses)
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if "=" in line:
+            parts = line.split("=")
+            if len(parts) == 2:
+                left, right = parts[0].strip(), parts[1].strip()
+                left = re.sub(r"^(?:take|let|given|where|if|for)\s+", "", left, flags=re.IGNORECASE).strip()
+                if len(left.split()) <= 4 and len(right.split()) <= 4 and len(left) >= 1 and len(right) >= 1:
+                    has_var = bool(re.search(r"[a-zA-Zθ]", left))
+                    has_op = bool(re.search(r"[\+\-\*\/\^²³√·×÷]", left))
+                    if (has_var or has_op) and not (left.lower() in ("g", "m", "θ", "theta", "x_0", "t_0") and re.match(r"^[+-]?\d+(?:\.\d+)?$", right)):
+                        clean_eq = f"{left} = {right}"
+                        if clean_eq not in formulas:
+                            formulas.append(clean_eq)
+
     eq_pattern = r"(?:^|[\n;,•])\s*([a-zA-Z0-9_θ\(\)\+\-\*\/\^²³√·\s]{1,25})\s*=\s*([a-zA-Z0-9_θ\(\)\+\-\*\/\^²³√·\.\s]{1,35})"
     for m in re.finditer(eq_pattern, text):
         left, right = m.group(1).strip(), m.group(2).strip()
         # Strip common instruction prefixes like 'Take g = 9.8' -> 'g = 9.8'
         left = re.sub(r"^(?:take|let|given|where|if|for)\s+", "", left, flags=re.IGNORECASE).strip()
+        right = re.split(r"[\n;,•]", right)[0].strip()
         # Avoid matching entire sentence paragraphs or pure number equality noise like '0 = 30'
         if len(left.split()) <= 3 and len(right.split()) <= 4 and len(left) >= 1 and len(right) >= 1:
-            if not re.search(r"[a-zA-Zθ]", left):
+            has_var = bool(re.search(r"[a-zA-Zθ]", left))
+            if not has_var:
                 continue
             # Filter out single parameter assignments that are given data constants (like 'g = 9.8', 'm = 5')
-            if left.lower() in ("g", "m", "θ", "theta", "x_0", "t_0") and re.match(r"^[+-]?\d+(?:\.\d+)?", right):
+            if left.lower() in ("g", "m", "θ", "theta", "x_0", "t_0") and re.match(r"^[+-]?\d+(?:\.\d+)?$", right):
                 continue
             if any(c.isdigit() or c.isalpha() for c in right):
                 clean_eq = f"{left} = {right}"
