@@ -289,14 +289,20 @@ def plan_annotations_dynamically(
     if header_banner_bottom and header_banner_bottom > 70:
         card_top = int(header_banner_bottom + 12)
 
-    card_right = min(canvas_w - 45, 1555)
-    card_left = 880
-    if safe_diagram_bounds and safe_diagram_bounds[1] > card_top:
-        card_bottom = max(card_top + 180, safe_diagram_bounds[1] - 8)
-    else:
-        card_bottom = min(subtitle_top - 30, card_top + 520)
+    card_right = min(canvas_w - 30, 1555)
+    card_left = min(880, max(int(canvas_w * 0.52), canvas_w - 480))
+    if card_right <= card_left + 150:
+        card_left = max(20, card_right - 420)
 
-    solution_card_rect = [card_left, card_top, card_right, card_bottom]
+    if safe_diagram_bounds and safe_diagram_bounds[1] > card_top:
+        card_bottom = max(card_top + 160, safe_diagram_bounds[1] - 8)
+    else:
+        card_bottom = min(subtitle_top - 20, max(card_top + 160, subtitle_top - 30))
+
+    if card_bottom <= card_top + 60:
+        card_bottom = max(card_top + 80, min(subtitle_top - 10, canvas_h - 10))
+
+    solution_card_rect = [int(card_left), int(card_top), int(card_right), int(card_bottom)]
 
     layout_zones = {
         "header": [50, 15, min(canvas_w - 50, 1550), 65],
@@ -887,11 +893,13 @@ def plan_annotations_dynamically(
             else:
                 t_final_start = max(1.0, resolved_duration - 2.5)
 
+        ans_y1 = max(solution_card_rect[1] + 30, solution_card_rect[3] - 56)
+        ans_y2 = max(ans_y1 + 24, solution_card_rect[3] - 10)
         ans_rect = [
             solution_card_rect[0] + 15,
-            solution_card_rect[3] - 56,
+            int(ans_y1),
             solution_card_rect[2] - 15,
-            solution_card_rect[3] - 10,
+            int(ans_y2),
         ]
 
         if is_pythagoras:

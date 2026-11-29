@@ -156,6 +156,48 @@ def to_rgba(
     return (255, 255, 255, 255)
 
 
+def draw_rect_safe(
+    draw: ImageDraw.ImageDraw,
+    rect: List[Any],
+    fill: Any = None,
+    outline: Any = None,
+    width: int = 1,
+) -> None:
+    """Safely draw rectangle preventing Pillow 'y1 must be greater than or equal to y0' crashes."""
+    if not isinstance(rect, (list, tuple)) or len(rect) < 4:
+        return
+    x0, y0, x1, y1 = rect[:4]
+    rx0, rx1 = min(int(x0), int(x1)), max(int(x0), int(x1))
+    ry0, ry1 = min(int(y0), int(y1)), max(int(y0), int(y1))
+    if rx1 <= rx0:
+        rx1 = rx0 + 1
+    if ry1 <= ry0:
+        ry1 = ry0 + 1
+    draw.rectangle([rx0, ry0, rx1, ry1], fill=fill, outline=outline, width=width)
+
+
+def draw_rounded_rect_safe(
+    draw: ImageDraw.ImageDraw,
+    rect: List[Any],
+    radius: int = 6,
+    fill: Any = None,
+    outline: Any = None,
+    width: int = 1,
+) -> None:
+    """Safely draw rounded rectangle preventing Pillow inverted coordinates crashes."""
+    if not isinstance(rect, (list, tuple)) or len(rect) < 4:
+        return
+    x0, y0, x1, y1 = rect[:4]
+    rx0, rx1 = min(int(x0), int(x1)), max(int(x0), int(x1))
+    ry0, ry1 = min(int(y0), int(y1)), max(int(y0), int(y1))
+    if rx1 <= rx0:
+        rx1 = rx0 + 1
+    if ry1 <= ry0:
+        ry1 = ry0 + 1
+    safe_rad = max(0, min(radius, (rx1 - rx0) // 2, (ry1 - ry0) // 2))
+    draw.rounded_rectangle([rx0, ry0, rx1, ry1], radius=safe_rad, fill=fill, outline=outline, width=width)
+
+
 def safe_clamp_rect(
     rect: List[int | float],
     canvas_w: int = 1600,
@@ -166,11 +208,16 @@ def safe_clamp_rect(
     if not isinstance(rect, (list, tuple)) or len(rect) < 4:
         return [10, 10, 100, 50]
     limit_y = max_y if max_y is not None else canvas_h
-    x1 = max(0, min(int(rect[0]), canvas_w - 2))
-    y1 = max(0, min(int(rect[1]), limit_y - 2))
-    x2 = max(x1 + 2, min(int(rect[2]), canvas_w))
-    y2 = max(y1 + 2, min(int(rect[3]), limit_y))
-    return [x1, y1, x2, y2]
+    r_x1 = min(float(rect[0]), float(rect[2]))
+    r_x2 = max(float(rect[0]), float(rect[2]))
+    r_y1 = min(float(rect[1]), float(rect[3]))
+    r_y2 = max(float(rect[1]), float(rect[3]))
+
+    x1 = max(0, min(int(r_x1), canvas_w - 4))
+    y1 = max(0, min(int(r_y1), limit_y - 4))
+    x2 = max(x1 + 4, min(int(r_x2), canvas_w))
+    y2 = max(y1 + 4, min(int(r_y2), limit_y))
+    return [int(x1), int(y1), int(x2), int(y2)]
 
 
 def validate_and_sanitize_points(
@@ -255,11 +302,11 @@ def draw_dynamic_event(
         opacity = float(props.get("opacity", 0.18))
         fill_col = to_rgba(props.get("fill_color"), stroke_col, alpha_override=int(255 * opacity))
         stroke_w = int(props.get("stroke_width", 2))
-        draw.rounded_rectangle(rect, radius=6, fill=fill_col, outline=stroke_col, width=stroke_w)
+        draw_rounded_rect_safe(draw, rect, radius=6, fill=fill_col, outline=stroke_col, width=stroke_w)
         if content and str(content) not in ("Problem Statement", ""):
             txt = str(content)[:45]
             pill_w = min(len(txt) * 9 + 14, rect[2] - rect[0] - 10)
-            draw.rounded_rectangle([rect[0] + 6, rect[1] + 6, rect[0] + 6 + pill_w, rect[1] + 28], radius=4, fill=(15, 23, 42, 220), outline=stroke_col, width=1)
+            draw_rounded_rect_safe(draw, [rect[0] + 6, rect[1] + 6, rect[0] + 6 + pill_w, rect[1] + 28], radius=4, fill=(15, 23, 42, 220), outline=stroke_col, width=1)
             draw.text((rect[0] + 12, rect[1] + 8), txt, fill=stroke_col, font=fonts.get("badge", fonts["small_bold"]))
 
     # 2. LABEL EVENT
@@ -269,7 +316,7 @@ def draw_dynamic_event(
         stroke_col = to_rgba(props.get("stroke_color"), pal.get("accent_color", (245, 158, 11, 245)))
         text_col = to_rgba(props.get("text_color"), pal.get("accent_color", (253, 224, 71, 255)))
         stroke_w = int(props.get("stroke_width", 2))
-        draw.rounded_rectangle(rect, radius=5, fill=fill_col, outline=stroke_col, width=stroke_w)
+        draw_rounded_rect_safe(draw, rect, radius=5, fill=fill_col, outline=stroke_col, width=stroke_w)
         text_str = str(content)
         font_lbl = fonts.get("callout", fonts["small_bold"])
         bbox = draw.textbbox((0, 0), text_str, font=font_lbl)
@@ -292,7 +339,7 @@ def draw_dynamic_event(
         elif "rect" in coords:
             r = safe_clamp_rect(coords["rect"], canvas_w, canvas_h, max_y=max_safe_y)
             fill_c = to_rgba(props.get("fill_color"), default=None) if props.get("fill_color") else None
-            draw.rectangle(r, fill=fill_c, outline=stroke_col, width=stroke_w)
+            draw_rect_safe(draw, r, fill=fill_c, outline=stroke_col, width=stroke_w)
 
     # 4. DIAGRAM EVENT
     elif event_type == AnnotationEventType.DIAGRAM.value:
@@ -304,7 +351,7 @@ def draw_dynamic_event(
             draw.line(marker_box, fill=stroke_col, width=stroke_w)
             draw.text((rect[2] + 6, rect[1] - 4), "90°", fill=stroke_col, font=fonts.get("small_bold", fonts["badge"]))
         else:
-            draw.rounded_rectangle(rect, radius=6, outline=stroke_col, width=stroke_w)
+            draw_rounded_rect_safe(draw, rect, radius=6, outline=stroke_col, width=stroke_w)
             if content:
                 draw.text((rect[0] + 8, rect[1] + 6), str(content)[:30], fill=stroke_col, font=fonts.get("badge", fonts["small_bold"]))
 
@@ -369,7 +416,7 @@ def draw_dynamic_event(
             rect = safe_clamp_rect(coords.get("rect", [915, 345, 1530, 398]), canvas_w, canvas_h, max_y=max_safe_y)
             fill_col = to_rgba(props.get("fill_color"), pal.get("final_answer_bg", (6, 78, 59, 250)))
             stroke_col = to_rgba(props.get("stroke_color"), pal.get("final_answer_border", (52, 211, 153, 255)))
-            draw.rounded_rectangle(rect, radius=8, fill=fill_col, outline=stroke_col, width=2)
+            draw_rounded_rect_safe(draw, rect, radius=8, fill=fill_col, outline=stroke_col, width=2)
             font_ans = fonts.get("card_badge", fonts.get("large_bold"))
             text_str = str(content)
             draw.text((rect[0] + 16, rect[1] + max(4, (rect[3] - rect[1] - 24) // 2)), text_str[:60], fill=to_rgba(props.get("text_color"), (236, 253, 245, 255)), font=font_ans)
@@ -377,7 +424,7 @@ def draw_dynamic_event(
             rect = safe_clamp_rect(coords.get("rect", [60, 18, 1540, 62]), canvas_w, canvas_h, max_y=max_safe_y)
             fill_col = to_rgba(props.get("fill_color"), pal.get("card_bg", (15, 23, 42, 235)))
             stroke_col = to_rgba(props.get("stroke_color"), pal.get("card_border", (56, 189, 248, 160)))
-            draw.rounded_rectangle(rect, radius=6, fill=fill_col, outline=stroke_col, width=1)
+            draw_rounded_rect_safe(draw, rect, radius=6, fill=fill_col, outline=stroke_col, width=1)
             font_intro = fonts.get("card_header", fonts.get("small_bold"))
             draw.text((rect[0] + 16, rect[1] + 8), str(content)[:65], fill=to_rgba(props.get("text_color"), pal.get("accent_color", (245, 158, 11, 255))), font=font_intro)
         else:
@@ -386,7 +433,7 @@ def draw_dynamic_event(
                 fill_col = to_rgba(props.get("fill_color"), default=None) if props.get("fill_color") else None
                 stroke_col = to_rgba(props.get("stroke_color"), default=None) if props.get("stroke_color") else None
                 if fill_col or stroke_col:
-                    draw.rounded_rectangle(rect, radius=5, fill=fill_col, outline=stroke_col, width=int(props.get("stroke_width", 1)))
+                    draw_rounded_rect_safe(draw, rect, radius=5, fill=fill_col, outline=stroke_col, width=int(props.get("stroke_width", 1)))
                 draw.text((rect[0] + 8, rect[1] + 6), str(content), fill=to_rgba(props.get("text_color"), (248, 250, 252, 255)), font=fonts.get("regular", fonts["small_bold"]))
             elif "point" in coords:
                 pt = (int(coords["point"][0]), int(coords["point"][1]))
@@ -396,88 +443,7 @@ def draw_dynamic_event(
     elif event_type in (AnnotationEventType.EQUATION.value, AnnotationEventType.STEP_EXPLANATION.value):
         if "rect" in coords:
             rect = safe_clamp_rect(coords["rect"], canvas_w, canvas_h, max_y=max_safe_y)
-            draw.rounded_rectangle(rect, radius=5, fill=to_rgba(pal.get("card_bg"), (15, 23, 42, 240)), outline=to_rgba(pal.get("card_border"), (56, 189, 248, 180)))
-            txt = content.get("equation", str(content)) if isinstance(content, dict) else str(content)
-            draw.text((rect[0] + 10, rect[1] + 6), txt, fill=to_rgba(props.get("text_color"), (248, 250, 252, 255)), font=fonts.get("card_math", fonts["small_bold"]))
-        end = coords.get("end", [200, 200])
-        p1 = (int(start[0]), int(start[1]))
-        p2 = (int(end[0]), int(end[1]))
-        col = to_rgba(props.get("stroke_color"), pal.get("accent_color", (245, 158, 11, 245)))
-        w_stroke = int(props.get("stroke_width", 3))
-        draw.line([p1, p2], fill=col, width=w_stroke)
-        dx, dy = p2[0] - p1[0], p2[1] - p1[1]
-        ang = math.atan2(dy, dx)
-        head = float(props.get("arrowhead_size", 14))
-        h1 = (int(p2[0] + head * math.cos(ang + math.pi * 0.85)), int(p2[1] + head * math.sin(ang + math.pi * 0.85)))
-        h2 = (int(p2[0] + head * math.cos(ang - math.pi * 0.85)), int(p2[1] + head * math.sin(ang - math.pi * 0.85)))
-        draw.polygon([p2, h1, h2], fill=col)
-        if content:
-            draw.text(((p1[0] + p2[0]) // 2, (p1[1] + p2[1]) // 2 - 12), str(content), fill=col, font=fonts.get("small_bold", fonts["badge"]))
-
-    # 6. LINE EVENT
-    elif event_type == AnnotationEventType.LINE.value:
-        stroke_col = to_rgba(props.get("stroke_color"), (255, 255, 255, 255))
-        stroke_w = int(props.get("stroke_width", 2))
-        if "points" in coords:
-            pts = [(int(p[0]), int(p[1])) for p in coords["points"]]
-            draw.line(pts, fill=stroke_col, width=stroke_w)
-        elif "start" in coords and "end" in coords:
-            p1 = (int(coords["start"][0]), int(coords["start"][1]))
-            p2 = (int(coords["end"][0]), int(coords["end"][1]))
-            draw.line([p1, p2], fill=stroke_col, width=stroke_w)
-
-    # 7. GRAPH EVENT
-    elif event_type == AnnotationEventType.GRAPH.value:
-        rect = safe_clamp_rect(coords.get("rect", [900, 450, 1400, 800]), canvas_w, canvas_h, max_y=max_safe_y)
-        stroke_col = to_rgba(props.get("stroke_color"), pal.get("primary_color", (56, 189, 248, 255)))
-        w_stroke = int(props.get("stroke_width", 2))
-        origin = (rect[0] + 30, rect[3] - 30)
-        x_end = (rect[2] - 15, rect[3] - 30)
-        y_end = (rect[0] + 30, rect[1] + 15)
-        draw.line([origin, x_end], fill=stroke_col, width=w_stroke)
-        draw.line([origin, y_end], fill=stroke_col, width=w_stroke)
-        draw.polygon([x_end, (x_end[0] - 8, x_end[1] - 5), (x_end[0] - 8, x_end[1] + 5)], fill=stroke_col)
-        draw.polygon([y_end, (y_end[0] - 5, y_end[1] + 8), (y_end[0] + 5, y_end[1] + 8)], fill=stroke_col)
-        draw.text((x_end[0] - 10, x_end[1] + 8), "x", fill=stroke_col, font=fonts["small_bold"])
-        draw.text((y_end[0] - 18, y_end[1] - 4), "y", fill=stroke_col, font=fonts["small_bold"])
-        draw.text((origin[0] - 15, origin[1] + 4), "0", fill=stroke_col, font=fonts["badge"])
-        if content:
-            draw.text((rect[0] + 40, rect[1] + 10), str(content)[:40], fill=stroke_col, font=fonts["small_bold"])
-
-    # 8. TEXT EVENT (Intro, Final Answer, or General Text)
-    elif event_type == AnnotationEventType.TEXT.value:
-        if role == PedagogicalRole.FINAL_ANSWER.value or event.get("id") in ("evt_07_final_answer", "evt_final_ans"):
-            rect = safe_clamp_rect(coords.get("rect", [920, 355, 1500, 395]), canvas_w, canvas_h, max_y=max_safe_y)
-            fill_col = to_rgba(props.get("fill_color"), pal.get("final_answer_bg", (6, 78, 59, 250)))
-            stroke_col = to_rgba(props.get("stroke_color"), pal.get("final_answer_border", (52, 211, 153, 255)))
-            draw.rounded_rectangle(rect, radius=6, fill=fill_col, outline=stroke_col, width=2)
-            font_ans = fonts.get("card_badge", fonts.get("large_bold"))
-            text_str = str(content)
-            draw.text((rect[0] + 15, rect[1] + max(4, (rect[3] - rect[1] - 22) // 2)), text_str[:65], fill=to_rgba(props.get("text_color"), (236, 253, 245, 255)), font=font_ans)
-        elif role == PedagogicalRole.INTRODUCTION.value or event.get("id") == "evt_01_intro":
-            rect = safe_clamp_rect(coords.get("rect", [920, 245, 1500, 280]), canvas_w, canvas_h, max_y=max_safe_y)
-            fill_col = to_rgba(props.get("fill_color"), pal.get("card_bg", (15, 23, 42, 240)))
-            stroke_col = to_rgba(props.get("stroke_color"), pal.get("card_border", (56, 189, 248, 180)))
-            draw.rounded_rectangle(rect, radius=6, fill=fill_col, outline=stroke_col, width=1)
-            font_intro = fonts.get("card_header", fonts.get("small_bold"))
-            draw.text((rect[0] + 12, rect[1] + 6), str(content)[:65], fill=to_rgba(props.get("text_color"), pal.get("accent_color", (245, 158, 11, 255))), font=font_intro)
-        else:
-            if "rect" in coords:
-                rect = safe_clamp_rect(coords["rect"], canvas_w, canvas_h, max_y=max_safe_y)
-                fill_col = to_rgba(props.get("fill_color"), default=None) if props.get("fill_color") else None
-                stroke_col = to_rgba(props.get("stroke_color"), default=None) if props.get("stroke_color") else None
-                if fill_col or stroke_col:
-                    draw.rounded_rectangle(rect, radius=5, fill=fill_col, outline=stroke_col, width=int(props.get("stroke_width", 1)))
-                draw.text((rect[0] + 8, rect[1] + 6), str(content), fill=to_rgba(props.get("text_color"), (248, 250, 252, 255)), font=fonts.get("regular", fonts["small_bold"]))
-            elif "point" in coords:
-                pt = (int(coords["point"][0]), int(coords["point"][1]))
-                draw.text(pt, str(content), fill=to_rgba(props.get("text_color"), (248, 250, 252, 255)), font=fonts.get("regular", fonts["small_bold"]))
-
-    # 9 & 10. STANDALONE EQUATION & STEP_EXPLANATION (Outside solution card)
-    elif event_type in (AnnotationEventType.EQUATION.value, AnnotationEventType.STEP_EXPLANATION.value):
-        if "rect" in coords:
-            rect = safe_clamp_rect(coords["rect"], canvas_w, canvas_h, max_y=max_safe_y)
-            draw.rounded_rectangle(rect, radius=5, fill=to_rgba(pal.get("card_bg"), (15, 23, 42, 240)), outline=to_rgba(pal.get("card_border"), (56, 189, 248, 180)))
+            draw_rounded_rect_safe(draw, rect, radius=5, fill=to_rgba(pal.get("card_bg"), (15, 23, 42, 240)), outline=to_rgba(pal.get("card_border"), (56, 189, 248, 180)))
             txt = content.get("equation", str(content)) if isinstance(content, dict) else str(content)
             draw.text((rect[0] + 10, rect[1] + 6), txt, fill=to_rgba(props.get("text_color"), (248, 250, 252, 255)), font=fonts.get("card_math", fonts["small_bold"]))
 
@@ -542,7 +508,7 @@ def render_dynamic_annotation_frame(
     if has_card_active:
         card_fill = to_rgba(palette.get("card_bg"), (15, 23, 42, 225))
         card_border = to_rgba(palette.get("card_border"), (56, 189, 248, 200))
-        draw.rounded_rectangle(card_rect, radius=10, fill=card_fill, outline=card_border, width=2)
+        draw_rounded_rect_safe(draw, card_rect, radius=10, fill=card_fill, outline=card_border, width=2)
 
         # Whiteboard Title Header
         topic_title = plan.get("topic", "Whiteboard Solution")
@@ -558,9 +524,9 @@ def render_dynamic_annotation_frame(
         active_steps.sort(key=lambda x: float(x.get("start_time", 0.0)))
 
         # Dynamic vertical spacing based on card height and number of steps
-        avail_h = (card_rect[3] - 56) - (card_rect[1] + 38)
+        avail_h = max(20, (card_rect[3] - 56) - (card_rect[1] + 38))
         total_steps_count = max(1, len(solution_events))
-        line_height = max(22, min(32, int(avail_h / total_steps_count)))
+        line_height = max(20, min(32, int(avail_h / total_steps_count)))
         font_math = fonts.get("card_math", fonts.get("math_bold", fonts["small_bold"]))
         if line_height < 26:
             font_math = fonts.get("small_bold", font_math)
@@ -607,14 +573,16 @@ def render_dynamic_annotation_frame(
             fa_start = float(fa_event.get("start_time", 34.0))
             fa_elapsed = current_time - fa_start
             fa_write_dur = 1.0
-            ans_rect = [card_rect[0] + 16, card_rect[3] - 52, card_rect[2] - 16, card_rect[3] - 8]
-            draw.rounded_rectangle(ans_rect, radius=8, fill=(6, 78, 59, 250), outline=(16, 185, 129, 255), width=2)
+            ans_y1 = max(card_rect[1] + 30, card_rect[3] - 52)
+            ans_y2 = max(ans_y1 + 24, card_rect[3] - 8)
+            ans_rect = [card_rect[0] + 16, ans_y1, card_rect[2] - 16, ans_y2]
+            draw_rounded_rect_safe(draw, ans_rect, radius=8, fill=(6, 78, 59, 250), outline=(16, 185, 129, 255), width=2)
             ans_raw = str(fa_event.get("content", "x = 5 cm"))
             ans_display = ans_raw if ans_raw.startswith("🎯") else f"🎯 {ans_raw}"
             if fa_elapsed < fa_write_dur and fa_elapsed >= 0.0:
                 ratio = max(0.2, min(1.0, fa_elapsed / fa_write_dur))
                 ans_display = ans_display[:int(len(ans_display) * ratio)] + " ✎"
-            draw.text((ans_rect[0] + 18, ans_rect[1] + 10), ans_display[:60], fill=(236, 253, 245, 255), font=fonts.get("card_badge", fonts["large_bold"]))
+            draw.text((ans_rect[0] + 18, ans_rect[1] + 8), ans_display[:60], fill=(236, 253, 245, 255), font=fonts.get("card_badge", fonts["large_bold"]))
 
     # 4. Render non-card active events
     card_event_ids = {e.get("id") for e in solution_events}
@@ -650,20 +618,20 @@ def render_dynamic_annotation_frame(
         except Exception:
             pass
 
-    # 5. Live Subtitle & Playback Progress Bar (Bottom area: y: 835 to 900)
-    sub_top = max(835, int(h * 0.92))
+    # 5. Live Subtitle & Playback Progress Bar (Bottom area: dynamically adapts to canvas height)
+    sub_top = max(0, min(h - 65, int(h * 0.90)))
     sub_bg = [0, sub_top, w, h]
-    draw.rectangle(sub_bg, fill=(9, 13, 22, 245))
+    draw_rect_safe(draw, sub_bg, fill=(9, 13, 22, 245))
     draw.line([(0, sub_top), (w, sub_top)], fill=(30, 41, 59, 255), width=1)
 
     # Live Speaker Icon & Subtitle text
-    draw.rounded_rectangle([25, sub_top + 12, 95, sub_top + 40], radius=6, fill=(16, 185, 129, 200))
-    draw.text((36, sub_top + 17), "TEACHER", fill=(2, 44, 34, 255), font=fonts["badge"])
+    draw_rounded_rect_safe(draw, [25, sub_top + 10, 95, min(h - 6, sub_top + 38)], radius=6, fill=(16, 185, 129, 200))
+    draw.text((36, sub_top + 15), "TEACHER", fill=(2, 44, 34, 255), font=fonts["badge"])
 
     sub_display = active_subtitle if active_subtitle else "Listening to explanation..."
     if len(sub_display) > 85:
         sub_display = sub_display[:82] + "..."
-    draw.text((115, sub_top + 15), f'"{sub_display}"', fill=(241, 245, 249, 255), font=fonts["subtitle"])
+    draw.text((115, sub_top + 13), f'"{sub_display}"', fill=(241, 245, 249, 255), font=fonts["subtitle"])
 
     # Time code on right
     mins_cur = int(current_time) // 60
@@ -671,7 +639,7 @@ def render_dynamic_annotation_frame(
     mins_tot = int(total_duration) // 60
     secs_tot = int(total_duration) % 60
     time_str = f"{mins_cur:02d}:{secs_cur:02d} / {mins_tot:02d}:{secs_tot:02d}"
-    draw.text((w - 180, sub_top + 17), time_str, fill=(148, 163, 184, 255), font=fonts["small_bold"])
+    draw.text((w - 180, sub_top + 15), time_str, fill=(148, 163, 184, 255), font=fonts["small_bold"])
 
     # Horizontal progress line at very bottom
     prog_pct = min(1.0, current_time / max(1.0, total_duration))
@@ -745,13 +713,13 @@ def render_annotation_frame(
         # Vertical side highlight (Side a = 3 cm)
         draw.line([v_top, v_corner], fill=gold_color, width=5)
         # Callout badge for Side a placed cleanly inside triangle without overlapping original "3 cm"
-        draw.rounded_rectangle([945, 534, 1055, 566], radius=5, fill=(15, 23, 42, 235), outline=gold_color, width=2)
+        draw_rounded_rect_safe(draw, [945, 534, 1055, 566], radius=5, fill=(15, 23, 42, 235), outline=gold_color, width=2)
         draw.text((953, 540), "a = 3 cm", fill=(253, 224, 71, 255), font=fonts.get("callout", fonts["small_bold"]))
 
         # Horizontal side highlight (Side b = 4 cm)
         draw.line([v_corner, v_right], fill=gold_color, width=5)
         # Callout badge for Side b placed cleanly below original "4 cm" label without overlapping it
-        draw.rounded_rectangle([1075, 750, 1185, 782], radius=5, fill=(15, 23, 42, 235), outline=gold_color, width=2)
+        draw_rounded_rect_safe(draw, [1075, 750, 1185, 782], radius=5, fill=(15, 23, 42, 235), outline=gold_color, width=2)
         draw.text((1083, 756), "b = 4 cm", fill=(253, 224, 71, 255), font=fonts.get("callout", fonts["small_bold"]))
 
     # Highlight Hypotenuse (x cm) from t >= 12.88s
@@ -759,20 +727,20 @@ def render_annotation_frame(
         cyan_glow = (6, 182, 212, 245)
         draw.line([v_top, v_right], fill=cyan_glow, width=5)
         # Callout badge placed cleanly above hypotenuse without overlapping original "x cm"
-        draw.rounded_rectangle([1225, 455, 1385, 488], radius=5, fill=(15, 23, 42, 235), outline=cyan_glow, width=2)
+        draw_rounded_rect_safe(draw, [1225, 455, 1385, 488], radius=5, fill=(15, 23, 42, 235), outline=cyan_glow, width=2)
         draw.text((1235, 461), "Hypotenuse = x", fill=(103, 232, 249, 255), font=fonts.get("callout", fonts["small_bold"]))
 
     # -------------------------------------------------------------
-    # 2. Progressive Whiteboard Calculation Card (Top-right area: x: 905 to 1515, y: 242 to 404)
+    # 2. Progressive Whiteboard Calculation Card (Top-right area)
     # Positioned above the triangle diagram so it NEVER covers any question statement text or instructions.
     # -------------------------------------------------------------
     if current_time >= 15.0:
-        card_rect = [905, 242, 1515, 404]
-        draw.rounded_rectangle(card_rect, radius=10, fill=(15, 23, 42, 250), outline=(56, 189, 248, 180), width=2)
+        card_rect = [905, 242, min(w - 20, 1515), min(h - 80, 404)]
+        draw_rounded_rect_safe(draw, card_rect, radius=10, fill=(15, 23, 42, 250), outline=(56, 189, 248, 180), width=2)
 
         # Whiteboard Title Header
-        draw.text((925, 252), "TEACHER SOLUTION  |  Pythagoras Theorem: a² + b² = c²", fill=(148, 163, 184, 255), font=fonts.get("card_header", fonts["small_bold"]))
-        draw.line([(925, 274), (1495, 274)], fill=(51, 65, 85, 220), width=1)
+        draw.text((card_rect[0] + 20, card_rect[1] + 10), "TEACHER SOLUTION  |  Pythagoras Theorem: a² + b² = c²", fill=(148, 163, 184, 255), font=fonts.get("card_header", fonts["small_bold"]))
+        draw.line([(card_rect[0] + 20, card_rect[1] + 32), (card_rect[2] - 20, card_rect[1] + 32)], fill=(51, 65, 85, 220), width=1)
 
         font_math = fonts.get("card_math", fonts["math_bold"])
 
@@ -796,25 +764,26 @@ def render_annotation_frame(
 
         # Row 3 (y = 355 to 394): Final Answer Announcement Badge (from t >= 34.32s)
         if current_time >= 34.32:
-            badge_rect = [920, 355, 1500, 394]
-            draw.rounded_rectangle(badge_rect, radius=6, fill=(6, 78, 59, 245), outline=(16, 185, 129, 255), width=2)
-            draw.text((935, 363), "FINAL ANSWER:  x = 5 cm  (Hypotenuse Length)", fill=(236, 253, 245, 255), font=fonts.get("card_badge", fonts["large_bold"]))
+            badge_rect = [920, 355, min(w - 20, 1500), min(h - 60, 394)]
+            draw_rounded_rect_safe(draw, badge_rect, radius=6, fill=(6, 78, 59, 245), outline=(16, 185, 129, 255), width=2)
+            draw.text((badge_rect[0] + 15, badge_rect[1] + 8), "FINAL ANSWER:  x = 5 cm  (Hypotenuse Length)", fill=(236, 253, 245, 255), font=fonts.get("card_badge", fonts["large_bold"]))
 
     # -------------------------------------------------------------
-    # 3. Live Subtitle & Playback Progress Bar (Bottom area: y: 835 to 900)
+    # 3. Live Subtitle & Playback Progress Bar (Bottom area: dynamically adapts to canvas height)
     # -------------------------------------------------------------
-    sub_bg = [0, 835, w, 900]
-    draw.rectangle(sub_bg, fill=(9, 13, 22, 245))
-    draw.line([(0, 835), (w, 835)], fill=(30, 41, 59, 255), width=1)
+    sub_top_leg = max(0, min(h - 65, int(h * 0.90)))
+    sub_bg = [0, sub_top_leg, w, h]
+    draw_rect_safe(draw, sub_bg, fill=(9, 13, 22, 245))
+    draw.line([(0, sub_top_leg), (w, sub_top_leg)], fill=(30, 41, 59, 255), width=1)
 
     # Live Speaker Icon & Subtitle text
-    draw.rounded_rectangle([25, 847, 95, 875], radius=6, fill=(16, 185, 129, 200))
-    draw.text((36, 852), "TEACHER", fill=(2, 44, 34, 255), font=fonts["badge"])
+    draw_rounded_rect_safe(draw, [25, sub_top_leg + 10, 95, min(h - 6, sub_top_leg + 38)], radius=6, fill=(16, 185, 129, 200))
+    draw.text((36, sub_top_leg + 15), "TEACHER", fill=(2, 44, 34, 255), font=fonts["badge"])
 
     sub_display = active_subtitle if active_subtitle else "Listening to explanation..."
     if len(sub_display) > 85:
         sub_display = sub_display[:82] + "..."
-    draw.text((115, 850), f'"{sub_display}"', fill=(241, 245, 249, 255), font=fonts["subtitle"])
+    draw.text((115, sub_top_leg + 13), f'"{sub_display}"', fill=(241, 245, 249, 255), font=fonts["subtitle"])
 
     # Time code on right
     mins_cur = int(current_time) // 60
@@ -822,11 +791,11 @@ def render_annotation_frame(
     mins_tot = int(total_duration) // 60
     secs_tot = int(total_duration) % 60
     time_str = f"{mins_cur:02d}:{secs_cur:02d} / {mins_tot:02d}:{secs_tot:02d}"
-    draw.text((w - 180, 852), time_str, fill=(148, 163, 184, 255), font=fonts["small_bold"])
+    draw.text((w - 180, sub_top_leg + 15), time_str, fill=(148, 163, 184, 255), font=fonts["small_bold"])
 
     # Horizontal progress line at very bottom
     prog_pct = min(1.0, current_time / max(1.0, total_duration))
-    draw.line([(0, 897), (int(w * prog_pct), 897)], fill=(56, 189, 248, 255), width=3)
+    draw.line([(0, h - 3), (int(w * prog_pct), h - 3)], fill=(56, 189, 248, 255), width=3)
 
     return frame
 
