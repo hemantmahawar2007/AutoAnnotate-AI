@@ -298,14 +298,14 @@ def main() -> None:
                 # 1. Save Assets Safely
                 status_text.caption("⏳ [1/4] Securing uploaded assets...")
                 prog.progress(10)
-                if use_sample_img:
-                    resolved_img = sample_img_path
+                if hasattr(image_file, "path") and Path(image_file.path).exists():
+                    resolved_img = Path(image_file.path)
                 else:
                     saved_img, _ = save_image_safely(image_file, destination_dir=UPLOADS_DIR)
                     resolved_img = Path(saved_img)
 
-                if use_sample_audio:
-                    resolved_aud = sample_aud_path
+                if hasattr(audio_file, "path") and Path(audio_file.path).exists():
+                    resolved_aud = Path(audio_file.path)
                 else:
                     saved_aud, _ = save_audio_safely(audio_file, destination_dir=UPLOADS_DIR)
                     resolved_aud = Path(saved_aud)
@@ -706,10 +706,10 @@ def main() -> None:
                 st.stop()
 
             # 1. Resolve Image Path
-            if use_sample_img:
-                resolved_img_path = sample_img_path
-            elif st.session_state.get("saved_image_path"):
+            if st.session_state.get("saved_image_path"):
                 resolved_img_path = Path(st.session_state["saved_image_path"])
+            elif hasattr(image_file, "path") and Path(image_file.path).exists():
+                resolved_img_path = Path(image_file.path)
             elif image_file is not None:
                 saved_img, _ = save_image_safely(image_file, destination_dir=UPLOADS_DIR)
                 resolved_img_path = Path(saved_img) if saved_img else None
@@ -721,10 +721,10 @@ def main() -> None:
                 st.stop()
 
             # 2. Resolve Audio Path
-            if use_sample_audio:
-                resolved_audio_path = sample_aud_path
-            elif st.session_state.get("saved_audio_path"):
+            if st.session_state.get("saved_audio_path"):
                 resolved_audio_path = Path(st.session_state["saved_audio_path"])
+            elif hasattr(audio_file, "path") and Path(audio_file.path).exists():
+                resolved_audio_path = Path(audio_file.path)
             elif audio_file is not None:
                 saved_aud, _ = save_audio_safely(audio_file, destination_dir=UPLOADS_DIR)
                 resolved_audio_path = Path(saved_aud) if saved_aud else None
